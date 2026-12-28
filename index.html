@@ -630,7 +630,7 @@ D-1 e M-1 são automáticos.">ⓘ</span>
       </div>
       <div id="tkWarn"></div>
     </section>
-    <div class="seg" id="tkSub" style="margin:0 0 12px"><button data-s="main" class="on">📊 Acompanhamento</button><button data-s="opo">🎯 Oportunidades da rota</button><button data-s="mat">☀ Matinal</button><button data-s="des">🏆 Desafio</button><button data-s="pq">🔎 Consulta PDV</button></div>
+    <div class="seg" id="tkSub" style="margin:0 0 12px"><button data-s="main" class="on">📊 Acompanhamento</button><button data-s="mat">☀ Matinal</button><button data-s="des">🏆 Desafio</button><button data-s="pq">🔎 Consulta PDV</button></div>
     <div id="tkPq" hidden><section class="card"><div class="cardHead"><h2>Consulta PDV · o que o cliente já comprou de Marketplace no mês</h2></div>
       <div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap"><label class="f">Código do PDV<input id="pqPdv" inputmode="numeric" placeholder="ex.: 5075" style="width:140px"></label><label class="f">Setor (RN)<input id="pqSt" inputmode="numeric" placeholder="ex.: 231" style="width:110px" list="pqStL"></label><datalist id="pqStL"></datalist><button class="btn" id="pqGo">Buscar</button><span class="muted small" id="pqMsg"></span><span style="flex:1"></span><button class="btn small" id="pqHtml" title="Gera um arquivo HTML leve, para o vendedor abrir no celular e consultar qualquer PDV, com os dados importados hoje">📱 Gerar HTML para vendedores</button></div>
       <div id="pqOut" style="margin-top:14px"></div></section></div>
@@ -3279,13 +3279,14 @@ function opSummary(rows){
 }
 function renderOpo(){
   document.getElementById('tkMain').hidden=OP.sub!=='main';
-  document.getElementById('tkOpo').hidden=OP.sub!=='opo';
+  if(OP.sub==='opo') OP.sub='main';   // oportunidades da rota ficam junto do acompanhamento
+  document.getElementById('tkOpo').hidden=OP.sub!=='main';
   document.getElementById('tkMat').hidden=OP.sub!=='mat';
   document.getElementById('tkDes').hidden=OP.sub!=='des';
   document.getElementById('tkPq').hidden=OP.sub!=='pq'; if(OP.sub==='pq') pqInit(); if(OP.sub==='des'){ desRender(); }
   if(OP.sub==='mat'){ renderMatinal(); }
   document.querySelectorAll('#tkSub button').forEach(b=>b.classList.toggle('on',b.dataset.s===OP.sub));
-  if(OP.sub!=='opo') return;
+  if(OP.sub!=='main') return;
   const dia=OP.dia||opHojeCod();
   const all=opAll().filter(x=>OP.crit[x.k]);
   // filtros
