@@ -761,7 +761,7 @@ const COLS = {
   op:['Operação','Operacao'], gv:['Código GV','Codigo GV'], setor:['5. Código Setor','Código Setor'],
   cidade:['Cidade'], seg:['Segmentação Primária','Segmentacao Primaria'],
   forn:['Nome Fornec. Mktplace','Fornecedor'], fam:['Familia','Família'], marca:['Marca'], emb:['Pallet HL'], skucod:['Código Abreviado Produto','Codigo Abreviado Produto','Código Produto','Codigo Produto','Cód. Produto','Cod. Produto','Cód Produto','Código do Produto','Código SKU','Codigo SKU','Cód. SKU','Cod SKU','SKU','Cod. Item','Código Item'], pdv:['4. Código PDV','Código PDV','Codigo PDV'],
-  ano:['Ano'], mes:['Mês','Mes'], gmv:['Faturamento Market Place (GMV)','Faturamento'], ft:['3. Faturamento Total (Corrigido)','Faturamento Total (Corrigido)','Faturamento Total']
+  ano:['Ano'], mes:['Mês','Mes'], gmv:['Faturamento Market Place (GMV)','Faturamento'], vol:['Volume (cx) Real','Volume (cx)','Volume Real (cx)'], ft:['3. Faturamento Total (Corrigido)','Faturamento Total (Corrigido)','Faturamento Total']
 };
 
 /* ---------- Armazenamento colunar ---------- */
@@ -772,7 +772,7 @@ const state = {tab:'real', level:'forn', sort:'r', dir:-1, search:'', f:{}, mont
 function newBuilder(){
   const dict={}, index={}, cols={};
   DIMS.forEach(d=>{dict[d]=[];index[d]=new Map();cols[d]=[];});
-  return {dict,index,cols,ano:[],mes:[],gmv:[],sku:[],skuIdx:new Map(),skuAlias:new Map()};
+  return {dict,index,cols,ano:[],mes:[],gmv:[],vol:[],sku:[],skuIdx:new Map(),skuAlias:new Map()};
 }
 // SKU = Marca + embalagem (coluna Pallet HL): o relatório não traz código de produto
 const embStr=v=>(v===null||v===undefined||v===''||(typeof v==='number'&&!isFinite(v)))?'':String(v).trim();
@@ -791,12 +791,12 @@ function addRow(b,r){
   const mk=b.cols.marca[b.cols.marca.length-1];
   if(cod){ const ic=skuCode(b,'P',cod); b.sku.push(ic); if(!b.skuAlias.has(ic)) b.skuAlias.set(ic,skuCode(b,mk,embStr(r.emb))); }   // código -> marca+embalagem, para juntar com meses sem código
   else b.sku.push(skuCode(b,mk,embStr(r.emb)));
-  b.ano.push(r.ano); b.mes.push(r.mes); b.gmv.push(r.gmv);
+  b.ano.push(r.ano); b.mes.push(r.mes); b.gmv.push(r.gmv); b.vol.push(r.vol==null||isNaN(r.vol)?NaN:r.vol);
 }
 function finalize(b){
   const out={dict:b.dict,cols:{},n:b.ano.length};
   DIMS.forEach(d=>out.cols[d]=Int32Array.from(b.cols[d]));
-  out.ano=Int16Array.from(b.ano); out.mes=Int8Array.from(b.mes); out.gmv=Float64Array.from(b.gmv);
+  out.ano=Int16Array.from(b.ano); out.mes=Int8Array.from(b.mes); out.gmv=Float64Array.from(b.gmv); if(b.vol&&b.vol.length===b.ano.length) out.vol=Float32Array.from(b.vol);
   out.sku=Int32Array.from(b.sku); out.nSku=b.skuIdx.size;
   return out;
 }
@@ -830,7 +830,7 @@ function builderDropYM(ym){ // remove do BUILDER as linhas de um mês (para subs
   const b=BUILDER, keep=[]; for(let i=0;i<b.ano.length;i++) if(b.ano[i]*100+b.mes[i]!==ym) keep.push(i);
   if(keep.length===b.ano.length) return;
   DIMS.forEach(d=>{const c=b.cols[d]; b.cols[d]=keep.map(i=>c[i]);});
-  const A=b.ano,M=b.mes,G=b.gmv,S=b.sku; b.ano=keep.map(i=>A[i]); b.mes=keep.map(i=>M[i]); b.gmv=keep.map(i=>G[i]); b.sku=keep.map(i=>S[i]);
+  const A=b.ano,M=b.mes,G=b.gmv,S=b.sku,V=b.vol||[]; b.ano=keep.map(i=>A[i]); b.mes=keep.map(i=>M[i]); b.gmv=keep.map(i=>G[i]); b.sku=keep.map(i=>S[i]); b.vol=keep.map(i=>V[i]==null?NaN:V[i]);
 }
 function ftReplace(tmp){ // tmp: Map key -> {codes, ano, mes, v}; substitui meses existentes
   const yms=new Set([...tmp.values()].map(x=>x.ano*100+x.mes));
@@ -854,7 +854,7 @@ async function fromEmbedded(E){
   const n=E.n;
   const pdv=new Int32Array(await unb64gz(E.bin.pdv)), prof=new Int32Array(await unb64gz(E.bin.prof)),
         marca=new Int32Array(await unb64gz(E.bin.marca)), ym=new Int32Array(await unb64gz(E.bin.ym)),
-        gmv=new Float64Array(await unb64gz(E.bin.gmv));
+        gmv=new Float64Array(await unb64gz(E.bin.gmv)), vol=E.bin.vol?new Float32Array(await unb64gz(E.bin.vol)):null;
   const emb=E.bin.emb?new Int32Array(await unb64gz(E.bin.emb)):null, cod=E.bin.cod?new Int32Array(await unb64gz(E.bin.cod)):null, sku=new Int32Array(n);
   const P=E.prof, M=E.marcaTab;
   const cols={}; DIMS.forEach(d=>cols[d]=new Int32Array(n));
@@ -872,7 +872,7 @@ async function fromEmbedded(E){
   for(let i=0;i<n;i++) MKTP_YM.add(Math.floor(ym[i]));
   if(E.amb){ const A=E.amb; for(let i=0;i<A.ano.length;i++){ const k=(A.ano[i]*100+A.mes[i])+'|'+A.pdv[i]; if(AMB.keys.has(k)) continue; AMB.keys.add(k); AMB_DIMS.forEach(d=>AMB[d].push(A[d][i])); AMB.ano.push(A.ano[i]); AMB.mes.push(A.mes[i]); AMB.n++; } }
   if(E.pv){ const P=E.pv; for(let i=0;i<P.k.length;i++){ const key=P.keys[P.k[i]], ym=P.ym[i]; let m=PV.rows.get(key); if(!m){m=new Map();PV.rows.set(key,m);} m.set(ym,{v:P.v[i],beer:!!P.b[i]}); PV.months.add(ym); } PV.ver++; }
-  return {dict:b.dict,cols,n,ano,mes,gmv,sku,nSku:b.skuIdx.size};
+  const o={dict:b.dict,cols,n,ano,mes,gmv,sku,nSku:b.skuIdx.size}; if(vol) o.vol=vol; return o;
 }
 
 /* ---------- Leitura de arquivo ---------- */
@@ -904,7 +904,7 @@ async function readFile(file,onlyAmb){
     const ano=+r[ix.ano], mes=+r[ix.mes];
     const gv0=r[ix.gmv], gmv=(gv0===null||gv0===''||gv0===undefined)?NaN:+gv0;
     if(!ano||!mes) continue;
-    const o={ano,mes,gmv};
+    const o={ano,mes,gmv}; if(ix.vol>=0){ const v0=r[ix.vol]; o.vol=(v0===null||v0===''||v0===undefined)?NaN:+v0; }
     DIMS.forEach(d=>{o[d]=ix[d]>=0?r[ix[d]]:null;});
     o.pdv = String(o.op??'')+' | '+String(o.pdv??'');
     o.emb = ix.emb>=0 ? r[ix.emb] : null;
@@ -942,7 +942,7 @@ if(document.getElementById('fileAmb')) document.getElementById('fileAmb').onchan
 };
 document.getElementById('file').onchange=async e=>{
   // Mantém os dados já carregados (inclusive os que vêm no arquivo) e só substitui os meses que o relatório novo trouxer
-  if(FROM_EMB&&DB){ DIMS.forEach(d=>BUILDER.cols[d]=Array.from(DB.cols[d])); BUILDER.ano=Array.from(DB.ano); BUILDER.mes=Array.from(DB.mes); BUILDER.gmv=Array.from(DB.gmv); BUILDER.sku=Array.from(DB.sku); FROM_EMB=false; }
+  if(FROM_EMB&&DB){ DIMS.forEach(d=>BUILDER.cols[d]=Array.from(DB.cols[d])); BUILDER.ano=Array.from(DB.ano); BUILDER.mes=Array.from(DB.mes); BUILDER.gmv=Array.from(DB.gmv); BUILDER.vol=DB.vol?Array.from(DB.vol):new Array(DB.n).fill(NaN); BUILDER.sku=Array.from(DB.sku); FROM_EMB=false; }
   BATCH_YM=new Set(); PV_BATCH=new Set();
   const info=document.getElementById('fileInfo'); info.hidden=false;   // só aparece enquanto lê os arquivos
   for(const f of e.target.files){
@@ -1143,7 +1143,7 @@ function renderReal(){
 
   const L=state.level;
   const monthR=new Array(12).fill(0), monthA=new Array(12).fill(0);
-  const byR=new Map(), byA=new Map(), parentOf=new Map();
+  const byR=new Map(), byA=new Map(), parentOf=new Map(), vR=new Map(), vA=new Map(), gvR=new Map(), gvA=new Map(), VOL=DB.vol;
   let R=0,A=0;
   const posSet=new Set(), nPdv=DB.dict.pdv.length, pcol=DB.cols.pdv;
   const lc=DB.cols[L], fc=DB.cols.forn;
@@ -1157,7 +1157,9 @@ function renderReal(){
     const k=lc[i];
     if(L!=='forn' && !parentOf.has(k)) parentOf.set(k,fc[i]);
     if(a===CUR){R+=v;byR.set(k,(byR.get(k)||0)+v);} else {A+=v;byA.set(k,(byA.get(k)||0)+v);}
+    if(VOL){ const q=VOL[i]; if(q>0){ if(a===CUR){ vR.set(k,(vR.get(k)||0)+q); gvR.set(k,(gvR.get(k)||0)+v); } else { vA.set(k,(vA.get(k)||0)+q); gvA.set(k,(gvA.get(k)||0)+v); } } }
   }
+  const pmR=k=>vR.get(k)>0?gvR.get(k)/vR.get(k):null, pmA=k=>vA.get(k)>0?gvA.get(k)/vA.get(k):null;
   const per = perLabel();
 
   // KPIs
@@ -1225,7 +1227,11 @@ function renderReal(){
     plugins:[{id:'varLbl',afterDatasetsDraw(ch){ const {ctx}=ch, m=ch.getDatasetMeta(0); ctx.save(); ctx.font='600 10px system-ui,sans-serif'; ctx.textAlign='center';
       m.data.forEach((b,i)=>{ const v=tl[i].d; ctx.fillStyle=v>=0?cUp:cDn; ctx.textBaseline=v>=0?'bottom':'top'; ctx.fillText((Math.round(v/1000)||0).toLocaleString('pt-BR'),b.x,v>=0?b.y-3:b.y+3); }); ctx.restore(); }}],
     options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:18,bottom:4,right:8}},
-      plugins:{legend:{display:false},tooltip:{callbacks:{title:it=>tl[it[0].dataIndex].name,label:c=>{const x=tl[c.dataIndex];return[`Var: ${fmtFull(x.d)} (${fmtP(x.p)})`,`Real: ${fmtFull(x.r)} · AA: ${fmtFull(x.a)}`];}}}},
+      plugins:{legend:{display:false},tooltip:{callbacks:{title:it=>tl[it[0].dataIndex].name,label:c=>{const x=tl[c.dataIndex], pr=pmR(x.k), pa=pmA(x.k), f2=v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}), qR=vR.get(x.k)||0, qA=vA.get(x.k)||0;
+        const L2=[`Var: ${fmtFull(x.d)} (${fmtP(x.p)})`,`Real: ${fmtFull(x.r)} · AA: ${fmtFull(x.a)}`];
+        if(pr!=null||pa!=null){ L2.push(`Preço médio/cx: ${pa!=null?f2(pa):'s/ volume'} (${PREV}) → ${pr!=null?f2(pr):'s/ volume'} (${CUR})`+(pr!=null&&pa!=null?` · ${fmtP(pct(pr,pa))}`:'')); const cx=q=>q>0?Math.round(q).toLocaleString('pt-BR'):'s/ volume'; L2.push(`Caixas: ${cx(qA)} (${PREV}) → ${cx(qR)} (${CUR})`+(qA&&qR?` · ${fmtP(pct(qR,qA))}`:'')); }
+        else L2.push('Preço médio: o relatório não traz volume (cx) para este período');
+        return L2;}}}},
       interaction:{mode:'index',intersect:false},
       onClick:(e,els)=>{ if(!els.length) return; const k=tl[els[0].index].k; setTimeout(()=>{ if(state.level==='forn') drill(k); else if(state.f.forn&&state.f.forn.size){} },0); },
       onHover:(e,els)=>{ e.native.target.style.cursor=els.length&&state.level==='forn'?'pointer':'default'; },
