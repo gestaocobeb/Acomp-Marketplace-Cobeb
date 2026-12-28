@@ -2713,8 +2713,41 @@ let MAT_SYNC='';
 document.getElementById('tkmClose').onclick=()=>{ document.getElementById('tkModal').hidden=true; };
 document.getElementById('tkModal').onclick=e=>{ if(e.target.id==='tkModal') e.target.hidden=true; };
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') document.getElementById('tkModal').hidden=true; });
-document.getElementById('tkmXls').onclick=()=>{
-  const list=TKM.rows||[];
+// Excel formatado (mesmo padrão do Excel das oportunidades): cabeçalho azul, Arial, filtros, painel congelado
+async function xlStyledWrite(sheets,fname){ await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');
+  const wb=new ExcelJS.Workbook(), BLUE='FF0B4E9C', BORDER={bottom:{style:'thin',color:{argb:'FFE3E7ED'}}};
+  sheets.forEach(S=>{ const ws=wb.addWorksheet(S.name); ws.addRow(S.cols.map(c=>c.h)); const hr=ws.getRow(1); hr.height=30;
+    hr.eachCell((c,i)=>{ const k=S.cols[i-1]; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:BLUE}}; c.font={name:'Arial',size:10,bold:true,color:{argb:'FFFFFFFF'}}; c.alignment={vertical:'middle',horizontal:k.al||'center',wrapText:true}; });
+    S.rows.forEach(rw=>{ const r=ws.addRow(S.cols.map(k=>rw[k.k]));
+      r.eachCell({includeEmpty:true},(c,i)=>{ const k=S.cols[i-1]; c.font={name:'Arial',size:10,color:{argb:'FF1F2937'},bold:!!k.b}; c.alignment={vertical:'middle',horizontal:k.al||'center',wrapText:!!k.wrap}; c.border=BORDER; if(k.fmt) c.numFmt=k.fmt;
+        const st=k.style&&k.style(rw[k.k],rw); if(st){ if(st.fill) c.fill={type:'pattern',pattern:'solid',fgColor:{argb:st.fill}}; if(st.color) c.font={...c.font,color:{argb:st.color},bold:st.bold!=null?st.bold:c.font.bold}; } }); });
+    if(S.total){ const r=ws.addRow(S.cols.map((k,i)=>i===0?'Total':(k.sum?S.rows.reduce((t,x)=>t+(+x[k.k]||0),0):null)));
+      r.eachCell({includeEmpty:true},(c,i)=>{ const k=S.cols[i-1]; c.font={name:'Arial',size:10,bold:true,color:{argb:'FF0B2E5C'}}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE8EEF7'}}; c.alignment={vertical:'middle',horizontal:i===1?'left':(k.al||'center')}; if(k.fmt) c.numFmt=k.fmt; }); }
+    S.cols.forEach((k,i)=>ws.getColumn(i+1).width=k.w||12);
+    ws.views=[{state:'frozen',ySplit:1,xSplit:S.freezeX||0}]; ws.autoFilter={from:{row:1,column:1},to:{row:1,column:S.cols.length}}; });
+  const buf=await wb.xlsx.writeBuffer(), a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  a.download=fname; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},1000); }
+document.getElementById('tkmXls').onclick=async()=>{
+  const list=TKM.rows||[]; if(!list.length){ alert('Nenhuma tarefa com esses filtros.'); return; }
+  const d=new Date(), fname=`Tarefas MKTP ${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}.xlsx`;
+  try{
+    const ST={'Validada':{fill:'FFE3F4E8',color:'FF1B7A3A',bold:true},'Completa hoje':{fill:'FFE3EEFB',color:'FF0B4E9C',bold:true},'Pendente':{fill:'FFF1F3F6',color:'FF4A5568',bold:true}};
+    const DF={'Alto':{fill:'FFFDE4E4',color:'FFC62828',bold:true},'Médio':{fill:'FFFFF3D6',color:'FFB26A00',bold:true},'Baixo':{fill:'FFE3F4E8',color:'FF1B7A3A',bold:true}};
+    const rows=list.map(x=>{ const t=x.t; return {st:x.F.st,pas:x.F.pas,dif:x.F.dif,rp:t.fat?fmtR(t.real||0)+' / '+fmtR(t.qtd):(t.real==null?'':t.real)+' / '+t.qtd,falta:t.gap==null?null:Math.round(t.gap*100)/100,tam:t.tam||'',
+      op:opLongTK[x.F.op]||x.F.op,gv:+x.F.gv||x.F.gv,ngv:gvName(x.F.gv)||'',rn:+x.F.rn||x.F.rn,nrn:rnName(x.F.rn)||'',dia:x.F.dia,pdv:+t.pdv||t.pdv,npdv:pdvName(t),ind:x.F.ind,cl:x.F.cl,txt:t.txt,
+      crit:t.difBy||'',pct:t.pct==null?null:t.pct,vol:t.vol==null?null:Math.round(t.vol),peso:t.peso==null?null:t.peso,ritmo:t.ritmo==null?null:t.ritmo,conv:t.conv==null?null:t.conv}; });
+    const cols=[{k:'st',h:'Status',w:14,style:v=>ST[v]},{k:'pas',h:'Pediu hoje e não garantiu',w:13,style:v=>/sim/i.test(String(v))?{color:'FFD32F2F',bold:true}:null},{k:'dif',h:'Dificuldade',w:11,style:v=>DF[v]},
+      {k:'rp',h:'Real / Pedido',w:16,al:'right'},{k:'falta',h:'Falta',w:9,al:'right',fmt:'#,##0.##'},{k:'tam',h:'Tamanho da meta',w:11},
+      {k:'op',h:'Operação',w:15},{k:'gv',h:'GV',w:6},{k:'ngv',h:'Nome GV',w:20,al:'left'},{k:'rn',h:'RN',w:7},{k:'nrn',h:'Nome RN',w:24,al:'left'},{k:'dia',h:'Dia visita',w:8},
+      {k:'pdv',h:'PDV',w:8},{k:'npdv',h:'Nome PDV',w:32,al:'left',b:true},{k:'ind',h:'Indústria',w:20,al:'left'},{k:'cl',h:'Cluster',w:13},{k:'txt',h:'Tarefa',w:80,al:'left',wrap:true},
+      {k:'crit',h:'Critério da dificuldade',w:12},{k:'pct',h:'% concluído',w:10,fmt:'0%'},{k:'vol',h:'Compra média/mês do PDV',w:12,fmt:'#,##0'},{k:'peso',h:'Peso da tarefa',w:10,fmt:'0%'},{k:'ritmo',h:'Ritmo (feito ÷ mês)',w:10,fmt:'0%'},{k:'conv',h:'Conversão do modelo',w:11,fmt:'0.0%'}];
+    const res=new Map(); list.forEach(x=>{ const k=x.F.rn; let r=res.get(k); if(!r){r={rn:+k||k,nrn:rnName(k)||'',gv:+x.F.gv||x.F.gv,ngv:gvName(x.F.gv)||'',op:opLongTK[x.F.op]||x.F.op,n:0,v:0,h:0,p:0,pas:0,al:0,me:0,ba:0};res.set(k,r);} r.n++; if(x.F.st==='Validada') r.v++; else if(x.F.st==='Completa hoje') r.h++; else { r.p++; if(x.F.dif==='Alto') r.al++; else if(x.F.dif==='Médio') r.me++; else r.ba++; } if(/sim/i.test(String(x.F.pas))) r.pas++; });
+    const R=[...res.values()].sort((a,b)=>(+a.gv-+b.gv)||(+a.rn-+b.rn)); R.forEach(r=>r.pc=r.n?(r.v+r.h)/r.n:0);
+    const rcols=[{k:'op',h:'Operação',w:15},{k:'gv',h:'GV',w:6},{k:'ngv',h:'Nome GV',w:20,al:'left'},{k:'rn',h:'RN',w:7},{k:'nrn',h:'Nome RN',w:24,al:'left',b:true},{k:'n',h:'Tarefas',w:9,sum:1,fmt:'#,##0'},{k:'v',h:'Validadas',w:10,sum:1,fmt:'#,##0'},{k:'h',h:'Completas hoje',w:10,sum:1,fmt:'#,##0'},{k:'p',h:'Pendentes',w:10,sum:1,fmt:'#,##0'},
+      {k:'al',h:'Pendentes · Alto',w:10,sum:1,fmt:'#,##0',style:v=>v?{color:'FFC62828'}:null},{k:'me',h:'Pendentes · Médio',w:10,sum:1,fmt:'#,##0',style:v=>v?{color:'FFB26A00'}:null},{k:'ba',h:'Pendentes · Baixo',w:10,sum:1,fmt:'#,##0',style:v=>v?{color:'FF1B7A3A'}:null},{k:'pas',h:'Pediu e não garantiu',w:11,sum:1,fmt:'#,##0',style:v=>v?{color:'FFD32F2F',bold:true}:null},{k:'pc',h:'% feito',w:9,fmt:'0%'}];
+    await xlStyledWrite([{name:'Tarefas',cols,rows,freezeX:3},{name:'Resumo por RN',cols:rcols,rows:R,total:true}],fname);
+  }catch(e){ console.warn('Excel formatado indisponível, exportando simples',e); tkmXlsPlain(list,fname); } };
+function tkmXlsPlain(list,fname){
   const data=list.map(x=>({'Status':x.F.st,'Pediu hoje e não garantiu':x.F.pas,'Dificuldade':x.F.dif,'Critério':x.t.difBy,'Tamanho da meta':x.t.tam||'','% concluído':x.t.pct==null?null:Math.round(x.t.pct*100)+'%','Compra média/mês do PDV':x.t.vol==null?null:Math.round(x.t.vol),'Peso da tarefa':x.t.peso==null?null:Math.round(x.t.peso*100)+'%','Ritmo (feito ÷ mês)':x.t.ritmo==null?null:Math.round(x.t.ritmo*100)+'%','Pedido':x.t.qtd,'Real (mês + hoje)':x.t.real==null?null:Math.round(x.t.real*100)/100,'Falta':x.t.gap==null?null:Math.round(x.t.gap*100)/100,'Conversão do modelo':Math.round(x.t.conv*1000)/10+'%','Operação':opLongTK[x.F.op]||x.F.op,'GV':+x.F.gv,'Nome GV':gvName(x.F.gv),'RN':+x.F.rn,'Nome RN':rnName(x.F.rn),'Dia de visita':x.F.dia,'PDV':+x.t.pdv,'Nome PDV':pdvName(x.t),'Indústria':x.F.ind,'Cluster':x.F.cl,'Tarefa':x.t.txt}));
   const ws=XLSX.utils.json_to_sheet(data); ws['!cols']=[{wch:14},{wch:11},{wch:11},{wch:8},{wch:10},{wch:8},{wch:10},{wch:20},{wch:5},{wch:22},{wch:5},{wch:24},{wch:8},{wch:8},{wch:30},{wch:24},{wch:12},{wch:90}];
   ws['!autofilter']={ref:ws['!ref']};
@@ -2722,8 +2755,8 @@ document.getElementById('tkmXls').onclick=()=>{
   // resumo por RN
   const res=new Map(); list.forEach(x=>{ const k=x.F.rn; let r=res.get(k); if(!r){r={'RN':+k,'Nome RN':rnName(k),'GV':+x.F.gv,'Nome GV':gvName(x.F.gv),'Tarefas':0,'Validadas':0,'Completas hoje':0,'Pendentes':0};res.set(k,r);} r['Tarefas']++; if(x.F.st==='Validada') r['Validadas']++; else if(x.F.st==='Completa hoje') r['Completas hoje']++; else r['Pendentes']++; });
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet([...res.values()].sort((a,b)=>a.RN-b.RN)),'Resumo por RN');
-  const d=new Date(); XLSX.writeFile(wb,`Tarefas MKTP ${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}.xlsx`);
-};
+  XLSX.writeFile(wb,fname);
+}
 
 
 /* ---------- PDF do planificador (respeita os filtros da janela) ---------- */
