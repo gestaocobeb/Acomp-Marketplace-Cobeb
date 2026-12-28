@@ -1201,13 +1201,14 @@ function renderReal(){
     const k=lc[i];
     if(L!=='forn' && !parentOf.has(k)) parentOf.set(k,fc[i]);
     if(a===CUR){R+=v;byR.set(k,(byR.get(k)||0)+v);} else {A+=v;byA.set(k,(byA.get(k)||0)+v);}
-    if(VOL){ const q=VOL[i]; if(q>0){ if(a===CUR){ vR.set(k,(vR.get(k)||0)+q); gvR.set(k,(gvR.get(k)||0)+v); const sk=SKK[DB.sku[i]]; if(sk&&sk.startsWith('P|')){ let w=wC.get(k); if(!w){w=new Map();wC.set(k,w);} const c=sk.slice(2); w.set(c,(w.get(c)||0)+q); } } else { vA.set(k,(vA.get(k)||0)+q); gvA.set(k,(gvA.get(k)||0)+v); } } }
+    if(a===CUR&&v>0){ const sk=SKK[DB.sku[i]]; if(sk&&sk.startsWith('P|')){ const q0=VOL&&VOL[i]>0?VOL[i]:0; let w=wC.get(k); if(!w){w=new Map();wC.set(k,w);} const c=sk.slice(2), o=w.get(c)||{q:0,v:0}; o.q+=q0; o.v+=v; w.set(c,o); } }
+    if(VOL){ const q=VOL[i]; if(q>0){ if(a===CUR){ vR.set(k,(vR.get(k)||0)+q); gvR.set(k,(gvR.get(k)||0)+v); } else { vA.set(k,(vA.get(k)||0)+q); gvA.set(k,(gvA.get(k)||0)+v); } } }
   }
   const pmR=k=>vR.get(k)>0?gvR.get(k)/vR.get(k):null, pmA=k=>vA.get(k)>0?gvA.get(k)/vA.get(k):null;
   // custo médio por caixa (02.05.02 mês a mês) do ano: média dos meses selecionados, PM e LP; produtos pesados pelas caixas vendidas no ano atual (mesmo peso nos dois anos)
   const CM=(typeof ES!=='undefined'&&ES&&ES.custoM)||{};
   const cmYear=(c,Y)=>{ let t=0,n=0; for(let mm=1;mm<=12;mm++){ if(!inMonths(mm)) continue; if(Y===CUR&&mm>LASTM) continue; const T=CM[Y*100+mm]; if(!T) continue; ['PM','LP'].forEach(o=>{ const v=T[o]&&T[o][c]; if(v>0){ t+=v; n++; } }); } return n?t/n:null; };
-  const custoK=(k,Y)=>{ const w=wC.get(k); if(!w) return null; let s2=0,ws=0; w.forEach((q,c)=>{ const u=cmYear(c,Y), f=ES&&ES.p0111&&ES.p0111[c]&&ES.p0111[c].f; if(u>0&&f>0){ s2+=u*f*q; ws+=q; } }); return ws?s2/ws:null; };
+  const custoK=(k,Y)=>{ const w=wC.get(k); if(!w) return null; let useQ=true; w.forEach(o=>{ if(!(o.q>0)) useQ=false; }); let s2=0,ws=0; w.forEach((o,c)=>{ const u=cmYear(c,Y), f=ES&&ES.p0111&&ES.p0111[c]&&ES.p0111[c].f, q=useQ?o.q:o.v; if(u>0&&f>0&&q>0){ s2+=u*f*q; ws+=q; } }); return ws?s2/ws:null; };
   const per = perLabel();
 
   // KPIs
@@ -1278,7 +1279,7 @@ function renderReal(){
       plugins:{legend:{display:false},tooltip:{callbacks:{title:it=>tl[it[0].dataIndex].name,label:c=>{const x=tl[c.dataIndex], pr=pmR(x.k), pa=pmA(x.k), f2=v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}), qR=vR.get(x.k)||0, qA=vA.get(x.k)||0;
         const L2=[`Var: ${fmtFull(x.d)} (${fmtP(x.p)})`,`Real: ${fmtFull(x.r)} · AA: ${fmtFull(x.a)}`];
         if(pr!=null||pa!=null){ L2.push(`Preço médio/cx: ${pa!=null?f2(pa):'s/ volume'} (${PREV}) → ${pr!=null?f2(pr):'s/ volume'} (${CUR})`+(pr!=null&&pa!=null?` · ${fmtP(pct(pr,pa))}`:'')); const cx=q=>q>0?Math.round(q).toLocaleString('pt-BR'):'s/ volume'; L2.push(`Caixas: ${cx(qA)} (${PREV}) → ${cx(qR)} (${CUR})`+(qA&&qR?` · ${fmtP(pct(qR,qA))}`:'')); }
-        else L2.push('Preço médio: o relatório não traz volume (cx) para este período');
+        else L2.push('Preço médio de venda: precisa do volume (cx) no Self Service');
         { const cr=custoK(x.k,CUR), ca=custoK(x.k,PREV); if(cr!=null||ca!=null) L2.push(`Custo médio/cx (02.05.02): ${ca!=null?f2(ca):'—'} (${PREV}) → ${cr!=null?f2(cr):'—'} (${CUR})`+(cr!=null&&ca!=null?` · ${fmtP(Math.abs(pct(cr,ca))<0.0005?0:pct(cr,ca))}`:'')); }
         return L2;}}}},
       interaction:{mode:'index',intersect:false},
@@ -3539,7 +3540,8 @@ async function esLoad(){
     // o que foi gravado antes de uma versão nova do painel não tem os campos novos: completa com o que vem no arquivo (sem apagar o que você importou)
     if(EMB_ESTOQUE){ ['hist','pm','pmo','custoM'].forEach(k=>{ const e=EMB_ESTOQUE[k]; if(!e) return; ES[k]=ES[k]||{}; Object.keys(e).forEach(ym=>{ if(!ES[k][ym]) ES[k][ym]=JSON.parse(JSON.stringify(e[ym])); }); });
       ['p0111','pol'].forEach(k=>{ if(!ES[k]||!Object.keys(ES[k]).length) ES[k]=JSON.parse(JSON.stringify(EMB_ESTOQUE[k]||{})); });
-      if((!ES.ress||!ES.ress.length)&&EMB_ESTOQUE.ress) ES.ress=JSON.parse(JSON.stringify(EMB_ESTOQUE.ress)); }
+      if((!ES.ress||!ES.ress.length)&&EMB_ESTOQUE.ress) ES.ress=JSON.parse(JSON.stringify(EMB_ESTOQUE.ress));
+      if(EMB_ESTOQUE.custoM){ ES.custoM=ES.custoM||{}; Object.keys(EMB_ESTOQUE.custoM).forEach(ym=>{ if(!ES.custoM[ym]||ES.custoM[ym].auto) ES.custoM[ym]=JSON.parse(JSON.stringify(EMB_ESTOQUE.custoM[ym])); }); } }
     return; }
   ES=EMB_ESTOQUE?Object.assign(esBlank(),JSON.parse(JSON.stringify(EMB_ESTOQUE))):esBlank();
   if(v&&v.conf) ES.conf=v.conf;      // mantém dias ideais / valor hub digitados
