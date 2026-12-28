@@ -652,7 +652,7 @@ D-1 e M-1 são automáticos.">ⓘ</span>
       </div>
       <div id="tkWarn"></div>
     </section>
-    <div class="seg" id="tkSub" style="margin:0 0 12px"><button data-s="main" class="on">📊 Acompanhamento</button><button data-s="mat">☀ Matinal</button><button data-s="des">🏆 Desafio</button><button data-s="pq">🔎 Consulta PDV</button></div>
+    <div class="seg" id="tkSub" style="margin:0 0 12px"><button data-s="main" class="on">📊 Acompanhamento</button><button data-s="mat">☀ Matinal</button><button data-s="des">🏆 Incentivo Croques</button><button data-s="pq" hidden>🔎 Consulta PDV</button></div>
     <div id="tkPq" hidden><section class="card"><div class="cardHead"><h2>Consulta PDV · o que o cliente já comprou de Marketplace no mês</h2></div>
       <div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap"><label class="f">Código do PDV<input id="pqPdv" inputmode="numeric" placeholder="ex.: 5075" style="width:140px"></label><label class="f">Setor (RN)<input id="pqSt" inputmode="numeric" placeholder="ex.: 231" style="width:110px" list="pqStL"></label><datalist id="pqStL"></datalist><button class="btn" id="pqGo">Buscar</button><span class="muted small" id="pqMsg"></span><span style="flex:1"></span><button class="btn small" id="pqHtml" title="Gera um arquivo HTML leve, para o vendedor abrir no celular e consultar qualquer PDV, com os dados importados hoje">📱 Gerar HTML para vendedores</button></div>
       <div id="pqOut" style="margin-top:14px"></div></section></div>
@@ -1138,7 +1138,7 @@ const HOME_CARDS=[
   {t:'metas',i:'🎯',bg:'#fde4d3',n:'GMV/Produtividade Marketplace',d:'Meta x real por indústria, peso dos produtos, SKU/PDV e cobertura do mês por indústria'},
   {t:'tarefas',s:'main',i:'✅',bg:'#dcf3e3',n:'Tasks Marketplace',d:'Tasks do mês: meta, real, tracking, tendência, média necessária e oportunidades da rota'},
   {t:'tarefas',s:'mat',i:'☀️',bg:'#fff1c7',n:'Matinal GV',d:'Fechamento do dia anterior e o que cada GV e RN precisa fazer hoje'},
-  {t:'tarefas',s:'des',i:'🏆',bg:'#fbe3e8',n:'Desafio',d:'Metas por RN do desafio de indústria, faixas atingidas e prêmios'},
+  {t:'tarefas',s:'des',i:'🏆',bg:'#fbe3e8',n:'Incentivo Croques',d:'Metas de cobertura por RN, faixas atingidas e prêmios do incentivo'},
   {t:'tarefas',s:'pq',i:'🔎',bg:'#e5e1fb',n:'Consulta PDV',d:'O que o cliente já comprou de Marketplace e o que falta para fechar as tarefas de mix'},
   {t:'estoque',i:'📦',bg:'#d9f1f5',n:'Estoque Marketplace',d:'Farol por operação, dias de estoque, curva ABC e estoque total das três operações'},
   {t:'pricing',i:'💲',bg:'#e3f4e8',n:'Pricing',d:'Custo médio, preço praticado, MKUP real e MKUP com recomposição por produto'},
@@ -2260,7 +2260,7 @@ function desCalc(){ if(!DES||!TK.mes) return null; const re=new RegExp(normS(DES
 function desRender(){ const el=document.getElementById('desTbl'), K=document.getElementById('desKpis'), FN=document.getElementById('desFun');
   const f0=v=>Math.round(v||0).toLocaleString('pt-BR'), fR=v=>'R$ '+f0(v), pc=v=>isFinite(v)?(v*100).toLocaleString('pt-BR',{maximumFractionDigits:0})+'%':'—';
   if(!DES){ K.innerHTML=''; FN.innerHTML=''; el.innerHTML='<tr><td class="muted" style="padding:14px">Sem metas do desafio. Na aba Atualização, importe a planilha do desafio (aba "Metas por RN").</td></tr>'; return; }
-  document.getElementById('desTtl').textContent='Desafio '+DES.ind;
+  document.getElementById('desTtl').textContent='Incentivo '+DES.ind;
   const C=desCalc(); if(!C){ K.innerHTML=''; FN.innerHTML=''; el.innerHTML='<tr><td class="muted" style="padding:14px">Importe o Self Service do mês para ver o real.</td></tr>'; return; }
   const hasF=DES.rn.some(r=>r.f1>0);
   const sum=(l,k)=>l.reduce((s,x)=>s+(x[k]||0),0), T={c1:sum(C.rn,'c1'),c2:sum(C.rn,'c2'),f1:sum(C.rn,'f1'),f2:sum(C.rn,'f2'),rc:sum(C.rn,'rc'),rf:sum(C.rn,'rf')};
