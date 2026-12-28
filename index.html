@@ -370,7 +370,7 @@ nav button[data-tab]:not([data-tab=home]),nav button[disabled]{display:none!impo
     <button class="active" data-tab="home">🏠 Início</button>
     <span id="navCrumb" class="navCrumb"></span>
     <button data-tab="real">Overview</button>
-    <button data-tab="metas">GMV Marketplace</button>
+    <button data-tab="metas">GMV/Produtividade Marketplace</button>
     <button data-tab="tarefas">Tasks Marketplace</button>
     <button data-tab="estoque">Estoque Marketplace</button>
     <button data-tab="pricing">Pricing</button>
@@ -545,6 +545,12 @@ nav button[data-tab]:not([data-tab=home]),nav button[disabled]{display:none!impo
         <div class="sub" id="siSub"></div>
         <div class="row" style="margin-bottom:10px;gap:10px;align-items:center"><div class="seg" id="siOp"></div></div>
         <div class="chartbox" id="siBox" style="height:420px"><canvas id="chSI"></canvas></div>
+      </section>
+      <section class="card">
+        <h2>Cobertura do mês por indústria</h2>
+        <div class="sub" id="ciSub"></div>
+        <div class="row" style="margin-bottom:10px;gap:10px;align-items:center"><div class="seg" id="ciOp"></div></div>
+        <div class="chartbox" id="ciBox" style="height:420px"><canvas id="chCI"></canvas></div>
       </section>
     </div>
 
@@ -1129,7 +1135,7 @@ function renderWarnings(){
 /* ---------- Início: atalhos para cada parte do painel ---------- */
 const HOME_CARDS=[
   {t:'real',i:'📊',bg:'#dbe8fb',n:'Overview',d:'Faturamento real vs ano anterior, quem mais puxou a variação e as maiores quedas por cliente'},
-  {t:'metas',i:'🎯',bg:'#fde4d3',n:'GMV Marketplace',d:'Meta x real por indústria, peso dos produtos, SKU/PDV e cobertura do mês'},
+  {t:'metas',i:'🎯',bg:'#fde4d3',n:'GMV/Produtividade Marketplace',d:'Meta x real por indústria, peso dos produtos, SKU/PDV e cobertura do mês por indústria'},
   {t:'tarefas',s:'main',i:'✅',bg:'#dcf3e3',n:'Tasks Marketplace',d:'Tasks do mês: meta, real, tracking, tendência, média necessária e oportunidades da rota'},
   {t:'tarefas',s:'mat',i:'☀️',bg:'#fff1c7',n:'Matinal GV',d:'Fechamento do dia anterior e o que cada GV e RN precisa fazer hoje'},
   {t:'tarefas',s:'des',i:'🏆',bg:'#fbe3e8',n:'Desafio',d:'Metas por RN do desafio de indústria, faixas atingidas e prêmios'},
@@ -1728,7 +1734,7 @@ function renderPesoProd(){
       meta.data.forEach((b,i)=>c.fillText(`${fp1(top[i][1]/all*100)}%  ·  ${fmtR(top[i][1])}`,b.x+6,b.y)); c.restore(); }}]});
 }
 let chSI=null; const SI={op:''};
-document.addEventListener('click',e=>{ const b=e.target.closest('#siOp button'); if(!b) return; SI.op=b.dataset.o; renderSkuInd(); });
+document.addEventListener('click',e=>{ const b=e.target.closest('#siOp button,#ciOp button'); if(!b) return; SI.op=b.dataset.o; renderSkuInd(); renderCobInd(); });
 // SKU/PDV do mês por indústria = SKUs distintos ÷ PDVs que compraram a indústria no mês (mês escolhido em "Mês das metas", comparado ao mesmo mês do ano anterior)
 function renderSkuInd(){
   const box=document.getElementById('siBox'); if(!box) return;
@@ -1760,6 +1766,39 @@ function renderSkuInd(){
     plugins:[{id:'siLbl',afterDatasetsDraw(ch){ const c=ch.ctx, mr=ch.getDatasetMeta(1); c.save(); c.textBaseline='middle';
       mr.data.forEach((b,i)=>{ const r=rows[i]; c.font='600 11px system-ui,sans-serif'; c.fillStyle=css('--text'); const t=f2(r.r); c.fillText(t,b.x+6,b.y);
         if(r.a){ const d=r.r/r.a-1, w=c.measureText(t).width; c.font='600 10px system-ui,sans-serif'; c.fillStyle=d>=0?css('--up'):css('--down'); c.fillText(`${d>=0?'+':''}${(d*100).toLocaleString('pt-BR',{maximumFractionDigits:1})}%`,b.x+12+w,b.y); } }); c.restore(); }}]});
+}
+// Cobertura do mês por indústria = PDVs que compraram a indústria no mês ÷ PDVs que compraram Ambev no mês (mesmo mês do ano anterior em cinza)
+let chCI=null;
+function renderCobInd(){
+  const box=document.getElementById('ciBox'); if(!box) return;
+  if(chCI){chCI.destroy();chCI=null;}
+  if(!DB||!DB.n){ document.getElementById('ciSub').textContent='Carregue o Relatório Self Service.'; return; }
+  const m=MS.mes||LASTM, Y=[CUR,PREV], nP=DB.dict.pdv.length, ops=new Set(), opIdx=SI.op?DB.dict.op.indexOf(SI.op):-1;
+  const P=[new Map(),new Map()], PV=[new Set(),new Set()], AMBS=[new Set(),new Set()];
+  for(let i=0;i<DB.n;i++){
+    const yi=Y.indexOf(DB.ano[i]); if(yi<0||DB.mes[i]!==m||!DB.gmv[i]) continue;
+    const op=DB.dict.op[DB.cols.op[i]]; ops.add(op); if(SI.op&&op!==SI.op) continue;
+    const g=DB.cols.forn[i], pd=DB.cols.pdv[i], kp=(yi*1e6+g)*nP+pd;
+    if(!PV[yi].has(kp)){ PV[yi].add(kp); P[yi].set(g,(P[yi].get(g)||0)+1); } }
+  for(let j=0;j<AMB.n;j++){ const yi=Y.indexOf(AMB.ano[j]); if(yi<0||AMB.mes[j]!==m) continue; if(opIdx>=0&&AMB.op[j]!==opIdx) continue; AMBS[yi].add(AMB.pdv[j]); }
+  const B=[AMBS[0].size,AMBS[1].size];
+  document.getElementById('ciOp').innerHTML=[['','Todas'],...[...ops].sort().map(o=>[o,o.replace(/^Cobeb\s*[-–]?\s*/i,'')])].map(([v,t])=>`<button data-o="${v}" class="${SI.op===v?'on':''}">${t}</button>`).join('');
+  if(!B[0]){ document.getElementById('ciSub').textContent=`Sem a base de compradores Ambev de ${MESES[m-1]}/${CUR}: importe o Self Service com as linhas Ambev.`; box.style.height='120px'; return; }
+  const v=(yi,g)=>B[yi]&&P[yi].get(g)?P[yi].get(g)/B[yi]:null;
+  const rows=[...P[0].keys()].map(g=>({g,n:DB.dict.forn[g],r:v(0,g),a:v(1,g),p:P[0].get(g),pa:P[1].get(g)||0})).sort((x,y)=>y.r-x.r);
+  document.getElementById('ciSub').textContent=`${MESES[m-1]}/${CUR}${SI.op?' · '+SI.op:''} · cobertura = PDVs que compraram a indústria ÷ ${B[0].toLocaleString('pt-BR')} PDVs compradores Ambev no mês · cinza = ${MESES[m-1]}/${PREV}${B[1]?' ('+B[1].toLocaleString('pt-BR')+' compradores Ambev)':''} · % = variação em pontos`;
+  box.style.height=Math.max(220,rows.length*34+60)+'px'; if(!rows.length) return;
+  const cReal=css('--real'), cAA=css('--aa'), cTxt=css('--text-2'), cGrid=css('--grid'), p1=x=>x==null?'—':(x*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
+  chCI=new Chart(document.getElementById('chCI'),{type:'bar',
+    data:{labels:rows.map(r=>r.n),datasets:[
+      {label:`${MESES[m-1]}/${PREV}`,data:rows.map(r=>r.a),backgroundColor:cAA,borderRadius:4,borderSkipped:'start',maxBarThickness:12},
+      {label:`${MESES[m-1]}/${CUR}`,data:rows.map(r=>r.r),backgroundColor:cReal,borderRadius:4,borderSkipped:'start',maxBarThickness:14}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,layout:{padding:{right:150}},datasets:{bar:{categoryPercentage:.8,barPercentage:.9}},
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>{ const r=rows[c.dataIndex]; return `${c.dataset.label}: ${p1(c.parsed.x)} · ${(c.datasetIndex?r.p:r.pa).toLocaleString('pt-BR')} PDVs`; }}}},
+      scales:{x:{beginAtZero:true,grace:'6%',grid:{color:cGrid},border:{display:false},ticks:{color:cTxt,callback:x=>(x*100).toLocaleString('pt-BR')+'%'}},y:{grid:{display:false},ticks:{color:cTxt,autoSkip:false}}}},
+    plugins:[{id:'ciLbl',afterDatasetsDraw(ch){ const c=ch.ctx, mr=ch.getDatasetMeta(1); c.save(); c.textBaseline='middle';
+      mr.data.forEach((b,i)=>{ const r=rows[i]; c.font='600 11px system-ui,sans-serif'; c.fillStyle=css('--text'); const t=p1(r.r)+' · '+r.p.toLocaleString('pt-BR')+' PDVs'; c.fillText(t,b.x+6,b.y);
+        if(r.a!=null){ const d=(Math.round((r.r-r.a)*1000)/10)||0, w=c.measureText(t).width; c.font='600 10px system-ui,sans-serif'; c.fillStyle=d>=0?css('--up'):css('--down'); c.fillText(`${d>=0?'+':''}${d.toLocaleString('pt-BR',{maximumFractionDigits:1})} p.p.`,b.x+12+w,b.y); } }); c.restore(); }}]});
 }
 /* ---------- Reunião com fornecedor ---------- */
 const RN={ind:'',op:''}; let RNCH=[];
@@ -1936,7 +1975,7 @@ document.getElementById('upSS').onchange=async e=>{ const files=[...e.target.fil
   render(); };
 let chMetas=null;
 function renderMetas(){
-  renderPesoProd(); renderSkuInd();
+  renderPesoProd(); renderSkuInd(); renderCobInd();
   const info=document.getElementById('metasInfo');
   // mês
   const sel=document.getElementById('mMes');
