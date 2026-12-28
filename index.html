@@ -392,8 +392,7 @@ details summary{cursor:pointer;color:var(--text-2);font-size:12px;margin-top:8px
       </section>
     </div>
     <section class="card">
-      <h2>Quem mais puxou a variação</h2>
-      <div class="sub" id="topSub"></div>
+      <div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2>Quem mais puxou a variação</h2><div class="sub" id="topSub"></div></div><button class="btn small ghost" id="topBack" hidden>← Todas as indústrias</button></div>
       <div class="chartbox" style="height:380px"><canvas id="chTop"></canvas></div>
     </section>
 
@@ -447,7 +446,7 @@ details summary{cursor:pointer;color:var(--text-2);font-size:12px;margin-top:8px
         <h2>SKU/PDV e cobertura por segmento</h2>
         <div class="sub" id="segSub"></div>
         <div class="tablewrap"><table id="tSeg"></table></div>
-        <div class="grid2 g11" style="margin-top:16px">
+        <div class="grid2 g11" style="margin-top:16px;display:none"><!-- gráficos por segmento ocultos: a tabela acima já traz SKU/PDV e cobertura -->
           <div>
             <h2 style="font-size:13px">SKU/PDV</h2>
             <div class="legend"><span><i style="background:var(--aa)"></i><span class="lgAA2"></span></span><span><i style="background:var(--real)"></i><span class="lgReal2"></span></span></div>
@@ -1218,6 +1217,7 @@ function renderReal(){
   // indústria: todas; família/produto: as 15 maiores altas e as 15 maiores quedas
   const tl=L==='forn'||sorted.length<=30?sorted:[...sorted.slice(0,15).filter(x=>x.d>0),...sorted.slice(-15).filter(x=>x.d<0)];
   document.getElementById('topSub').textContent=`Variação em R$ por ${DIM_LABEL[L].toLowerCase()} · ${per} ${CUR} vs ${PREV}`+(L==='forn'||sorted.length<=30?` · todas (${tl.length})`:' · 15 maiores altas e 15 maiores quedas')+' · rótulos em R$ mil'+(L==='forn'?' · clique numa coluna para abrir':'');
+  { const bk=document.getElementById('topBack'); bk.hidden=!(state.level!=='forn'&&state.f.forn&&state.f.forn.size); bk.onclick=()=>{ state.f.forn=null; setLevel('forn'); }; }
   const cUp=css('--up'), cDn=css('--down');
   if(chT) chT.destroy();
   chT=new Chart(document.getElementById('chTop'),{type:'bar',
@@ -1226,7 +1226,9 @@ function renderReal(){
       m.data.forEach((b,i)=>{ const v=tl[i].d; ctx.fillStyle=v>=0?cUp:cDn; ctx.textBaseline=v>=0?'bottom':'top'; ctx.fillText((Math.round(v/1000)||0).toLocaleString('pt-BR'),b.x,v>=0?b.y-3:b.y+3); }); ctx.restore(); }}],
     options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:18,bottom:4,right:8}},
       plugins:{legend:{display:false},tooltip:{callbacks:{title:it=>tl[it[0].dataIndex].name,label:c=>{const x=tl[c.dataIndex];return[`Var: ${fmtFull(x.d)} (${fmtP(x.p)})`,`Real: ${fmtFull(x.r)} · AA: ${fmtFull(x.a)}`];}}}},
-      onClick:(e,els)=>{if(els.length) drill(tl[els[0].index].k);},
+      interaction:{mode:'index',intersect:false},
+      onClick:(e,els)=>{ if(!els.length) return; const k=tl[els[0].index].k; setTimeout(()=>{ if(state.level==='forn') drill(k); else if(state.f.forn&&state.f.forn.size){} },0); },
+      onHover:(e,els)=>{ e.native.target.style.cursor=els.length&&state.level==='forn'?'pointer':'default'; },
       scales:{y:{grid:{color:cGrid},border:{display:false},grace:'12%',ticks:{color:cTxt,callback:v=>fmtR(v)}},x:{grid:{display:false},ticks:{color:cTxt,autoSkip:false,maxRotation:60,minRotation:40,font:{size:10.5}}}}}});
 
   // Tabela ranking
