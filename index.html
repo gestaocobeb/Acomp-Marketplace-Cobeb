@@ -2112,6 +2112,7 @@ function desRender(){ const el=document.getElementById('desTbl'), K=document.get
   if(!DES){ K.innerHTML=''; FN.innerHTML=''; el.innerHTML='<tr><td class="muted" style="padding:14px">Sem metas do desafio. Na aba Atualização, importe a planilha do desafio (aba "Metas por RN").</td></tr>'; return; }
   document.getElementById('desTtl').textContent='Desafio '+DES.ind;
   const C=desCalc(); if(!C){ K.innerHTML=''; FN.innerHTML=''; el.innerHTML='<tr><td class="muted" style="padding:14px">Importe o Self Service do mês para ver o real.</td></tr>'; return; }
+  const hasF=DES.rn.some(r=>r.f1>0);
   const sum=(l,k)=>l.reduce((s,x)=>s+(x[k]||0),0), T={c1:sum(C.rn,'c1'),c2:sum(C.rn,'c2'),f1:sum(C.rn,'f1'),f2:sum(C.rn,'f2'),rc:sum(C.rn,'rc'),rf:sum(C.rn,'rf')};
   const corpV=T.rc, cg1=T.c1*DES.g1, cg2=T.c1*DES.g2, corpFx=corpV>=cg2?2:(corpV>=cg1?1:0);
   document.getElementById('desSub').textContent=`Self Service de ${MESES[(C.ym%100||1)-1]}/${String(Math.floor(C.ym/100)).slice(2)} · ${C.DU.pas} de ${C.DU.tot} dias úteis · tendência = real ÷ dias passados × dias do mês`+(C.semSt?` · ${C.semSt} PDVs sem setor identificado`:'');
@@ -2119,15 +2120,14 @@ function desRender(){ const el=document.getElementById('desTbl'), K=document.get
   const paga=sum(C.rn,'pr');
   K.innerHTML=kp('Cobertura real',f0(T.rc),`1ª faixa ${f0(T.c1)} (${pc(T.rc/T.c1)}) · 2ª ${f0(T.c2)} (${pc(T.rc/T.c2)})`,T.rc>=T.c1?'up':'down')
     +kp('Tendência cobertura',f0(T.rc*C.k),`${pc(T.rc*C.k/T.c1)} da 1ª faixa`,T.rc*C.k>=T.c1?'up':'down')
-    +kp('Faturamento real',fR(T.rf),`1ª faixa ${fR(T.f1)} (${pc(T.rf/T.f1)}) · 2ª ${fR(T.f2)}`,T.rf>=T.f1?'up':'down')
-    +kp('Tendência faturamento',fR(T.rf*C.k),`${pc(T.rf*C.k/T.f2)} da 2ª faixa`,T.rf*C.k>=T.f2?'up':'down')
-    +kp('Ticket médio',fR(T.rc?T.rf/T.rc:0),`necessário ${fR(T.c2?T.f2/T.c2:0)}`)
+    +(hasF?kp('Faturamento real',fR(T.rf),`1ª faixa ${fR(T.f1)} (${pc(T.rf/T.f1)}) · 2ª ${fR(T.f2)}`,T.rf>=T.f1?'up':'down')+kp('Tendência faturamento',fR(T.rf*C.k),`${pc(T.rf*C.k/T.f2)} da 2ª faixa`,T.rf*C.k>=T.f2?'up':'down')+kp('Ticket médio',fR(T.rc?T.rf/T.rc:0),`necessário ${fR(T.c2?T.f2/T.c2:0)}`)
+      :kp('Faturamento real',fR(T.rf),'Croques no mês (informativo)')+kp('Tendência faturamento',fR(T.rf*C.k),'fim do mês no ritmo atual')+kp('Ticket médio',fR(T.rc?T.rf/T.rc:0),'por PDV comprador'))
     +kp('RNs na faixa',`${C.rn.filter(r=>r.fx>=1).length} / ${C.rn.length}`,`${C.rn.filter(r=>r.fx===2).length} na 2ª faixa · ${fR(paga)} em prêmios de RN`);
   const gvs=[...new Set(C.rn.map(r=>r.gv))];
   const cell=(v,m1,m2,isF,pay)=>{ const fx=v>=m2&&m2>0?2:(v>=m1&&m1>0?1:0); return `<td class="n ${pay?(fx?'up':'down'):''}" style="${pay?'font-weight:700':''}">${isF?fR(v):f0(v)}</td>`; };
-  let h='<thead><tr><th>GV / Setor</th><th>Tipo</th><th>Paga por</th><th class="n">Cob. real</th><th class="n">1ª faixa</th><th class="n">2ª faixa</th><th class="n">% 1ª</th><th class="n">Tend. cob.</th><th class="n">Fat. real</th><th class="n">1ª faixa</th><th class="n">2ª faixa</th><th class="n">% 1ª</th><th class="n">Tend. fat.</th><th class="n">Faixa</th><th class="n">Prêmio</th></tr></thead><tbody>';
+  let h='<thead><tr><th>GV / Setor</th><th>Tipo</th><th>Paga por</th><th class="n">Cob. real</th><th class="n">1ª faixa</th><th class="n">2ª faixa</th><th class="n">% 1ª</th><th class="n">Tend. cob.</th><th class="n">Fat. real</th>'+(hasF?'<th class="n">1ª faixa</th><th class="n">2ª faixa</th><th class="n">% 1ª</th>':'')+'<th class="n">Tend. fat.</th><th class="n">Faixa</th><th class="n">Prêmio</th></tr></thead><tbody>';
   const row=(nm,x,lv,tipo,inc)=>{ const pc1=x.c1?x.rc/x.c1:0, pf1=x.f1?x.rf/x.f1:0, fx=x.fx;
-    return `<tr class="lv${lv}"><td>${nm}</td><td>${tipo||''}</td><td>${inc==='fat'?'Faturamento':(inc==='cob'?'Cobertura':'')}</td>${cell(x.rc,x.c1,x.c2,0,inc==='cob')}<td class="n">${f0(x.c1)}</td><td class="n">${f0(x.c2)}</td><td class="n ${pc1>=1?'up':'down'}">${pc(pc1)}</td><td class="n">${f0(x.tc)}</td>${cell(x.rf,x.f1,x.f2,1,inc==='fat')}<td class="n">${fR(x.f1)}</td><td class="n">${fR(x.f2)}</td><td class="n ${pf1>=1?'up':'down'}">${pc(pf1)}</td><td class="n">${fR(x.tf)}</td><td class="n">${fx==null?'':(fx?fx+'ª':'—')}</td><td class="n">${x.pr!=null?fR(x.pr):''}</td></tr>`; };
+    return `<tr class="lv${lv}"><td>${nm}</td><td>${tipo||''}</td><td>${inc==='fat'?'Faturamento':(inc==='cob'?'Cobertura':'')}</td>${cell(x.rc,x.c1,x.c2,0,inc==='cob')}<td class="n">${f0(x.c1)}</td><td class="n">${f0(x.c2)}</td><td class="n ${pc1>=1?'up':'down'}">${pc(pc1)}</td><td class="n">${f0(x.tc)}</td>${cell(x.rf,x.f1,x.f2,1,inc==='fat')}${hasF?`<td class="n">${fR(x.f1)}</td><td class="n">${fR(x.f2)}</td><td class="n ${pf1>=1?'up':'down'}">${pc(pf1)}</td>`:''}<td class="n">${fR(x.tf)}</td><td class="n">${fx==null?'':(fx?fx+'ª':'—')}</td><td class="n">${x.pr!=null?fR(x.pr):''}</td></tr>`; };
   gvs.forEach(g=>{ const l=C.rn.filter(r=>r.gv===g), inc=l.filter(r=>r.inc==='fat').length>l.length/2?'fat':'cob';
     const a={c1:sum(l,'c1'),c2:sum(l,'c2'),f1:sum(l,'f1'),f2:sum(l,'f2'),rc:sum(l,'rc'),rf:sum(l,'rf'),tc:sum(l,'tc'),tf:sum(l,'tf')}; const v=inc==='cob'?a.rc:a.rf, m1=inc==='cob'?a.c1:a.f1, m2=inc==='cob'?a.c2:a.f2; a.fx=v>=m2?2:(v>=m1?1:0);
     const gp=(DES.fun.find(f=>/^GV/i.test(f.n))||{p1:250}).p1; a.pr=a.fx===2?gp*2:(a.fx===1?gp:0);
@@ -2135,7 +2135,8 @@ function desRender(){ const el=document.getElementById('desTbl'), K=document.get
     l.forEach(r=>{ h+=row('Setor '+r.st+(rnName(r.st)?' · '+esc(rnName(r.st)):''),r,2,r.tipo,r.inc); }); });
   const tt={...T,tc:T.rc*C.k,tf:T.rf*C.k,fx:null,pr:null}; h+=row('<b>Total</b>',tt,0,'',''); el.innerHTML=h+'</tbody>';
   FN.innerHTML='<thead><tr><th>Função</th><th class="n">Pessoas</th><th>Mede</th><th class="n">Situação</th><th class="n">Prêmio por pessoa</th><th class="n">Total</th></tr></thead><tbody>'+(DES.fun||[]).map(f=>{ let fx=null, nP=f.q, tot=0, sit='';
-      if(/^RN Rota/i.test(f.n)){ const l=C.rn.filter(r=>r.tipo==='Rota'); tot=sum(l,'pr'); sit=`${l.filter(r=>r.fx).length} de ${l.length} na faixa`; }
+      if(/^RN/i.test(f.n)&&!/Rota\)|ASR\)/.test('')&&!/^RN (Rota|ASR)\b/i.test(f.n)){ const l=C.rn; tot=sum(l,'pr'); sit=`${l.filter(r=>r.fx).length} de ${l.length} na faixa`; }
+      else if(/^RN Rota/i.test(f.n)){ const l=C.rn.filter(r=>r.tipo==='Rota'); tot=sum(l,'pr'); sit=`${l.filter(r=>r.fx).length} de ${l.length} na faixa`; }
       else if(/^RN ASR/i.test(f.n)){ const l=C.rn.filter(r=>r.tipo==='ASR'); tot=sum(l,'pr'); sit=`${l.filter(r=>r.fx).length} de ${l.length} na faixa`; }
       else if(/^GV/i.test(f.n)){ let n=0; gvs.forEach(g=>{ const l=C.rn.filter(r=>r.gv===g), inc=l.filter(r=>r.inc==='fat').length>l.length/2?'fat':'cob'; const v=sum(l,inc==='cob'?'rc':'rf'), m1=sum(l,inc==='cob'?'c1':'f1'), m2=sum(l,inc==='cob'?'c2':'f2'); const x=v>=m2?2:(v>=m1?1:0); if(x) n++; tot+=x===2?f.p2:(x===1?f.p1:0); }); sit=`${n} de ${gvs.length} na faixa`; }
       else { fx=corpFx; tot=nP*(fx===2?f.p2:(fx===1?f.p1:0)); sit=(fx?fx+'ª faixa':'abaixo')+` · ${f0(corpV)} de ${f0(cg1)} / ${f0(cg2)} PDVs`; }
