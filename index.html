@@ -3528,7 +3528,7 @@ function esRender(){
   document.querySelectorAll('#esSub button').forEach(b=>b.style.display=okV.includes(b.dataset.v)?'':'none');
   const D=esDias(), v=ESV.v, isF=ES_OPS.includes(v);
   document.querySelectorAll('#esSub button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  document.getElementById('esFlt').style.display=isF?'':'none'; document.getElementById('esNegPar').style.display='none'; document.getElementById('esCora').style.display=v==='ET'?'':'none';
+  document.getElementById('esFlt').style.display=isF?'':'none'; document.getElementById('esNegPar').style.display='none'; document.getElementById('esCora').style.display='none';   // importação do Estoque Cora fica só na aba Atualização
   { const pb=document.getElementById('esPerBox'), all=esPmAll(), cur=esDias().ym, cl=all.filter(x=>x<cur).slice(0,3).sort((a,b)=>a-b);
     pb.style.display=ESV.mode==='pricing'&&all.length?'flex':'none';
     const yy=Math.floor(cur/100), sel=esPmYms(), isArr=Array.isArray(ESV.per), mode=isArr?'sel':(ESV.per==='ano'?'ano':'3m');
