@@ -2158,8 +2158,10 @@ function tkParseTasks(rows){
 function tkParsePed(rows){
   const h=hdrFind(rows,['Cód. produto','Cód. cliente']); if(h<0) return null;
   const H=rows[h], c=n=>cIdx(H,n);
-  const ix={unb:c(['Cód. unidade entrega']),cli:c(['Cód. cliente']),prod:c(['Cód. produto']),val:c(['Valor sem ADF','Valor líquido item']),canc:c(['Data/hora cancelamento'])};
-  const out=[]; for(let i=h+1;i<rows.length;i++){ const r=rows[i]; if(!r||r[ix.cli]==null||r[ix.prod]==null) continue; if(ix.canc>=0&&r[ix.canc]) continue;
+  const ix={unb:c(['Cód. unidade entrega']),cli:c(['Cód. cliente']),prod:c(['Cód. produto']),val:c(['Valor sem ADF','Valor líquido item']),canc:c(['Data/hora cancelamento']),tp:c(['Tipo pedido']),mov:c(['Desc. tipo movimento'])};
+  // troca, reposição, perda e remessa não são pedido do cliente: ficam fora (não contam em "pediu hoje" nem no real das tarefas)
+  const naoPedido=r=>(ix.tp>=0&&/REPOSI/i.test(String(r[ix.tp]||'')))||(ix.mov>=0&&/TROCA|PERDA|REMESSA|OUTRAS/i.test(String(r[ix.mov]||'')));
+  const out=[]; for(let i=h+1;i<rows.length;i++){ const r=rows[i]; if(!r||r[ix.cli]==null||r[ix.prod]==null) continue; if(ix.canc>=0&&r[ix.canc]) continue; if(naoPedido(r)) continue;
     out.push({key:keyOf(r[ix.unb],r[ix.cli]),prod:String(parseInt(r[ix.prod])),val:numBR(r[ix.val])}); }
   return out;
 }
