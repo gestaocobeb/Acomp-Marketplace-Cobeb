@@ -299,6 +299,7 @@ details summary{cursor:pointer;color:var(--text-2);font-size:12px;margin-top:8px
 #esTable tr.esGrp th.esCuH{background:#e2e6ec;color:#2b2f36;font-size:11px;letter-spacing:.06em;border-radius:8px 8px 0 0}
 #esTable td.esCu{background:#f6f7f9}
 #rank tr.qdOn td{background:#fff4cc!important;font-weight:700} #qdBtn.on{background:var(--brand);color:#fff}
+#tkPq .pill{display:inline-block;padding:2px 8px;border-radius:10px;background:#f1f3f6;color:#4a5568;font-size:11.5px;font-weight:600;white-space:nowrap} #tkPq .pqSku{display:inline-block;background:#eef3fa;border:1px solid #d6e2f2;border-radius:6px;padding:1px 6px;margin:1px 2px;font-size:11.5px;white-space:nowrap} #tkPq .pqSku.sug{background:#fff6dc;border-color:#f0d58a} #tkPq .pqT td,#tkPq .pqT th{vertical-align:top;white-space:normal} #tkPq .pqT td:nth-child(7),#tkPq .pqT td:nth-child(8){min-width:240px} #tkPq .pqT thead th{height:auto} #tkPq .pqT td.n,#tkPq .pqT td:nth-child(2){white-space:nowrap} #tkPq .pill.hoje{background:#e3f4e8;color:#1b7a3a} #tkPq .pill.ok{background:#e3f4e8;color:#1b7a3a}
 #esTable th.esRc{background:#3b4f7a;overflow-wrap:normal;word-break:keep-all;font-size:9px} #esTable td.esRc{background:#eef3fa;font-weight:700} #esTable td.esCatMk.esRc{background:#e3ebf6}
 #esKpis .kpiBtn{cursor:pointer;transition:box-shadow .15s,border-color .15s;border:2px solid transparent}
 #esKpis .kpiBtn:hover{box-shadow:0 2px 10px rgba(11,78,156,.15)}
@@ -629,7 +630,10 @@ D-1 e M-1 são automáticos.">ⓘ</span>
       </div>
       <div id="tkWarn"></div>
     </section>
-    <div class="seg" id="tkSub" style="margin:0 0 12px"><button data-s="main" class="on">📊 Acompanhamento</button><button data-s="opo">🎯 Oportunidades da rota</button><button data-s="mat">☀ Matinal</button><button data-s="des">🏆 Desafio</button></div>
+    <div class="seg" id="tkSub" style="margin:0 0 12px"><button data-s="main" class="on">📊 Acompanhamento</button><button data-s="opo">🎯 Oportunidades da rota</button><button data-s="mat">☀ Matinal</button><button data-s="des">🏆 Desafio</button><button data-s="pq">🔎 Consulta PDV</button></div>
+    <div id="tkPq" hidden><section class="card"><div class="cardHead"><h2>Consulta PDV · o que o cliente já comprou de Marketplace no mês</h2></div>
+      <div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap"><label class="f">Código do PDV<input id="pqPdv" inputmode="numeric" placeholder="ex.: 5075" style="width:140px"></label><label class="f">Setor (RN)<input id="pqSt" inputmode="numeric" placeholder="ex.: 231" style="width:110px" list="pqStL"></label><datalist id="pqStL"></datalist><button class="btn" id="pqGo">Buscar</button><span class="muted small" id="pqMsg"></span></div>
+      <div id="pqOut" style="margin-top:14px"></div></section></div>
     <div id="tkDes" hidden><div class="kpis" id="desKpis"></div><section class="card"><div class="cardHead"><h2 id="desTtl">Desafio</h2><span class="muted" id="desSub"></span></div><div class="tableWrap"><table id="desTbl"></table></div></section><section class="card"><h2>Incentivo por função</h2><div class="tableWrap"><table id="desFun"></table></div><p class="muted" style="font-size:12px;margin:8px 0 0">Prêmio da 2ª faixa substitui o da 1ª (dobra). Atualiza com o Self Service do mês e a lista de tarefas importados na aba Atualização. Metas: importe a planilha do desafio na Atualização.</p></section></div>
     <div id="tkMain">
     <div class="kpis" id="tkKpis"></div>
@@ -2084,6 +2088,41 @@ function tkParseMes(rows){
 }
 // Vendas do mês a partir do Relatório Self Service (com Código Abreviado Produto): substitui o 03.05.09
 // mesmo formato do 03.05.09 -> {fil (UNB da operação), cli (Código PDV), prod (código do produto), val (R$ Marketplace)}
+// ===== Consulta PDV: compras de Marketplace do mês (Self Service) + tarefas do PDV, com os SKUs que já contam e sugestões para fechar o mix
+function pqInit(){ const L=document.getElementById('pqStL'); if(L.dataset.n!==String(TK.ver)){ const st=new Set(); if(TK.tasks) TK.tasks.rows.forEach(t=>st.add(+t.setor)); L.innerHTML=[...st].filter(x=>!isNaN(x)).sort((a,b)=>a-b).map(x=>`<option value="${x}">${esc(rnName(x)||'')}</option>`).join(''); L.dataset.n=String(TK.ver); } }
+function pqRun(){ const pdv=String(parseInt(document.getElementById('pqPdv').value)), st=parseInt(document.getElementById('pqSt').value), out=document.getElementById('pqOut'), msg=document.getElementById('pqMsg');
+  msg.textContent=''; out.innerHTML=''; if(pdv==='NaN'){ msg.textContent='Informe o código do PDV.'; return; }
+  if(!TK.mes){ msg.textContent='Importe o Self Service do mês na aba Atualização.'; return; }
+  const fil=TK.cad&&TK.cad.fil.size?TK.cad.fil:new Map(Object.entries(FIL_DEF));
+  const tks=TK.tasks?TK.tasks.rows.filter(t=>String(parseInt(t.pdv))===pdv&&(isNaN(st)||+t.setor===st)):[];
+  let unbs=new Set(tks.map(t=>String(parseInt(t.unb))));
+  const mes=TK.mes.filter(r=>String(parseInt(r.cli))===pdv&&(unbs.size?unbs.has(String(parseInt(fil.get(r.fil)||r.fil))):(isNaN(st)||r.st===st)));
+  if(!unbs.size) mes.forEach(r=>unbs.add(String(parseInt(fil.get(r.fil)||r.fil))));
+  if(unbs.size>1){ msg.textContent='Esse código existe em mais de uma operação: informe o setor (RN) para separar.'; return; }
+  if(!tks.length&&!mes.length){ msg.textContent='Não achei esse PDV'+(isNaN(st)?'':' no setor '+st)+' nas tarefas nem no Self Service do mês.'; return; }
+  const unb=[...unbs][0], key=unb+'|'+pdv, M=tkMetrics(mes,true).get(key), prod=TK.cad?TK.cad.prod:new Map();
+  const t0=tks[0]||{unb,pdv,op:'',gv:'',setor:st}, op=t0.op?opShortTK(t0.op):'', nm=pdvName({unb,pdv});
+  const fR=v=>'R$ '+(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}), dsc=c=>(ES&&ES.p0111&&ES.p0111[c]&&ES.p0111[c].d)||'';
+  // compras por indústria
+  const by=new Map(); mes.forEach(r=>{ let p=prod.get(r.prod); const ind=p&&p.ind&&!/^(-|nan)?$/i.test(p.ind)?p.ind:(r.forn||'—'); const mk=r.forn||(p&&(p.tipo==='MKP'||p.tipo==='RB')); if(!mk) return;
+    let g=by.get(ind); if(!g){g={ind,v:0,sk:new Map()}; by.set(ind,g);} g.v+=r.val||0; g.sk.set(r.prod,(g.sk.get(r.prod)||0)+(r.val||0)); });
+  const G=[...by.values()].filter(g=>g.v>0||g.sk.size).sort((a,b)=>b.v-a.v), totV=G.reduce((s,g)=>s+g.v,0), totS=new Set(G.flatMap(g=>[...g.sk.keys()])).size;
+  let h=`<div style="font-size:16px;font-weight:700;color:var(--brand)">PDV ${pdv}${nm?' · '+esc(nm):''}</div><div class="muted small">${esc(op||'')} · GV ${esc(String(t0.gv||'—'))}${gvName(t0.gv)?' '+esc(gvName(t0.gv)):''} · RN ${esc(String(t0.setor??'—'))}${rnName(t0.setor)?' '+esc(rnName(t0.setor)):''}${t0.unb&&pdvDia(t0)?' · visita '+pdvDia(t0):''} · Self Service do mês</div>
+    <div class="kpis" style="margin-top:10px"><div class="kpi"><div class="l">Marketplace no mês</div><div class="v">${fR(totV)}</div></div><div class="kpi"><div class="l">SKUs distintos</div><div class="v">${totS}</div></div><div class="kpi"><div class="l">Indústrias</div><div class="v">${G.length}</div></div><div class="kpi"><div class="l">Tarefas</div><div class="v">${tks.length}</div><div class="s">${tks.filter(t=>t.val===1).length} validadas · ${tks.filter(t=>t.val!==1&&t.mesOk).length} fechadas pela venda</div></div></div>`;
+  if(tks.length){ h+='<h3 style="margin:16px 0 6px">Tarefas do PDV</h3><div class="tablewrap" style="max-height:none"><table class="pqT"><thead><tr><th>Status</th><th>Indústria</th><th>Tipo</th><th class="n">Meta</th><th class="n">Já tem</th><th class="n">Falta</th><th style="text-align:left">SKUs que já contam</th><th style="text-align:left" title="Itens da indústria da tarefa que o PDV ainda não comprou, com estoque na operação, ordenados pelos mais vendidos no último mês">Sugestões para fechar (mais vendidos com estoque)</th><th style="text-align:left">Tarefa</th></tr></thead><tbody>';
+    tks.slice().sort((a,b)=>(a.val===1)-(b.val===1)||(b.gap||0)-(a.gap||0)).forEach(t=>{ const pk=tkPick(M,t.ind,t.fat?'FAT':'SKU'), st2=tkStatus(t), ok=t.val===1||t.mesOk||(t.gap!=null&&t.gap<=0);
+      let conta='', sug='';
+      if(!t.fat&&pk.set){ conta=[...pk.set].map(c=>`<span class="pqSku" title="${esc(dsc(c))}">${c}${dsc(c)?' · '+esc(dsc(c).slice(0,28)):''}</span>`).join(' ');
+        if(!ok){ const gr=ES&&ES.grade&&op&&ES.grade[op]||{}, yms=ES&&ES.pmo?Object.keys(ES.pmo).sort():[], pm=yms.length&&op?(ES.pmo[yms[yms.length-1]][op]||{}):{}; const cand=[];
+          prod.forEach((p,c)=>{ if(pk.set.has(c)) return; if(!(p.tipo==='MKP'||p.tipo==='RB')) return; const ik=indKey(p.ind);
+            const okI=t.ind==='MKP'?true:(t.ind==='MERCEARIA'?p.seg==='MERCEARIA':(t.ind==='AGUA'?(ik==='MIDAS'||ik==='MINALBA'):ik===t.ind)); if(okI) cand.push([c,gr[c]||0,(pm[c]&&pm[c][0])||0]); });
+          sug=cand.filter(x=>x[1]>0).sort((a,b)=>b[2]-a[2]||b[1]-a[1]).slice(0,t.ind==='MKP'?Math.min(15,Math.max(8,(t.gap||0)+3)):8).map(([c,q])=>`<span class="pqSku sug" title="estoque ${Math.round(q)} · ${esc(dsc(c))}">${c}${dsc(c)?' · '+esc(dsc(c).slice(0,28)):''}</span>`).join(' ')||'<span class="muted">sem item com estoque</span>'; } }
+      else if(t.fat) conta=fR(pk.sum||0)+' no mês';
+      h+=`<tr><td><span class="pill ${st2==='Validada'?'ok':(ok?'hoje':'')}">${ok&&st2!=='Validada'?'Fechada pela venda':st2}</span></td><td>${esc(tkIndName(t.ind))}</td><td>${t.fat?'Faturamento':'Mix (SKUs)'}</td><td class="n">${t.fat?fR(t.qtd):t.qtd}</td><td class="n">${t.real==null?'—':(t.fat?fR(t.real):t.real)}</td><td class="n ${t.gap>0?'down':'up'}">${t.gap==null?'—':(t.fat?fR(t.gap):t.gap)}</td><td style="text-align:left">${conta||'<span class="muted">nenhum</span>'}</td><td style="text-align:left">${sug}</td><td style="text-align:left;font-size:12px">${esc(t.txt)}</td></tr>`; });
+    h+='</tbody></table></div>'; }
+  h+='<h3 style="margin:16px 0 6px">Compras de Marketplace no mês</h3>'+(G.length?'<div class="tablewrap" style="max-height:none"><table class="pqT"><thead><tr><th style="text-align:left">Indústria</th><th class="n">SKUs</th><th class="n">R$</th><th style="text-align:left">Produtos</th></tr></thead><tbody>'+G.map(g=>`<tr><td style="text-align:left;font-weight:600">${esc(String(g.ind))}</td><td class="n">${g.sk.size}</td><td class="n">${fR(g.v)}</td><td style="text-align:left">${[...g.sk.entries()].sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<span class="pqSku" title="${fR(v)}">${c}${dsc(c)?' · '+esc(dsc(c).slice(0,32)):''}</span>`).join(' ')}</td></tr>`).join('')+'</tbody></table></div>':'<div class="muted">Nenhuma compra de Marketplace no mês.</div>');
+  out.innerHTML=h; }
+document.getElementById('pqGo').onclick=pqRun; ['pqPdv','pqSt'].forEach(id=>document.getElementById(id).addEventListener('keydown',e=>{ if(e.key==='Enter') pqRun(); }));
 // ===== Desafio de indústria (ex.: Croques): metas por RN importadas da planilha; real pelo Self Service do mês (cobertura = PDVs com compra; faturamento = GMV)
 const EMB_DESAFIO=/*__DESAFIO__*/null;   // metas embutidas só no arquivo com dados
 let DES=null;
@@ -3216,7 +3255,8 @@ function renderOpo(){
   document.getElementById('tkMain').hidden=OP.sub!=='main';
   document.getElementById('tkOpo').hidden=OP.sub!=='opo';
   document.getElementById('tkMat').hidden=OP.sub!=='mat';
-  document.getElementById('tkDes').hidden=OP.sub!=='des'; if(OP.sub==='des'){ desRender(); }
+  document.getElementById('tkDes').hidden=OP.sub!=='des';
+  document.getElementById('tkPq').hidden=OP.sub!=='pq'; if(OP.sub==='pq') pqInit(); if(OP.sub==='des'){ desRender(); }
   if(OP.sub==='mat'){ renderMatinal(); }
   document.querySelectorAll('#tkSub button').forEach(b=>b.classList.toggle('on',b.dataset.s===OP.sub));
   if(OP.sub!=='opo') return;
