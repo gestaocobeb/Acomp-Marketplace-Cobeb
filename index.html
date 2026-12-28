@@ -298,6 +298,7 @@ details summary{cursor:pointer;color:var(--text-2);font-size:12px;margin-top:8px
 #esTable th.esCu{background:#4a5568}
 #esTable tr.esGrp th.esCuH{background:#e2e6ec;color:#2b2f36;font-size:11px;letter-spacing:.06em;border-radius:8px 8px 0 0}
 #esTable td.esCu{background:#f6f7f9}
+#rank tr.qdOn td{background:#fff4cc!important;font-weight:700} #qdBtn.on{background:var(--brand);color:#fff}
 #esTable th.esRc{background:#3b4f7a} #esTable td.esRc{background:#eef3fa;font-weight:700} #esTable td.esCatMk.esRc{background:#e3ebf6}
 #esKpis .kpiBtn{cursor:pointer;transition:box-shadow .15s,border-color .15s;border:2px solid transparent}
 #esKpis .kpiBtn:hover{box-shadow:0 2px 10px rgba(11,78,156,.15)}
@@ -408,9 +409,11 @@ details summary{cursor:pointer;color:var(--text-2);font-size:12px;margin-top:8px
             <button data-l="marca">Produto</button>
           </div>
           <input type="search" id="search" placeholder="Buscar...">
+          <button class="btn small ghost" id="qdBtn" title="Clientes com as maiores quedas vs o ano anterior. Com o botão ligado, clique numa linha do ranking para ver só os clientes daquele item.">📉 Maiores quedas</button>
         </div>
       </div>
       <div class="tablewrap"><table id="rank"></table></div>
+      <div id="qdBox" hidden style="margin-top:16px"><div class="row" style="justify-content:space-between;margin-bottom:8px"><div><h3 style="margin:0" id="qdTtl">Maiores quedas por cliente</h3><div class="sub" style="margin:0" id="qdSub"></div></div><div class="row"><button class="btn small ghost" id="qdClr" hidden>✕ Ver todo o Marketplace</button><button class="btn small" id="qdXls">⬇ Excel</button></div></div><div class="tablewrap" style="max-height:520px;overflow:auto"><table id="qdTbl"></table></div></div>
     </section>
     <h3 class="secTitle">2. Peso do Marketplace vs faturamento total</h3>
       <section class="card">
@@ -1234,9 +1237,36 @@ function renderReal(){
   h+='</tbody>';
   const tb=document.getElementById('rank'); tb.innerHTML=h;
   tb.querySelectorAll('th').forEach(t=>t.onclick=()=>{const k=t.dataset.k; if(state.sort===k) state.dir*=-1; else {state.sort=k; state.dir=k==='name'||k==='par'?1:-1;} render();});
-  if(L==='forn') tb.querySelectorAll('tbody tr').forEach(tr=>tr.onclick=()=>drill(+tr.dataset.k));
+  if(state.qd){ tb.querySelectorAll('tbody tr').forEach(tr=>{ tr.classList.add('click'); if(state.qdSel&&state.qdSel.L===L&&state.qdSel.k===+tr.dataset.k) tr.classList.add('qdOn'); tr.onclick=()=>{ const k=+tr.dataset.k; state.qdSel=(state.qdSel&&state.qdSel.L===L&&state.qdSel.k===k)?null:{L,k,name:DB.dict[L][k]}; render(); }; }); }
+  else if(L==='forn') tb.querySelectorAll('tbody tr').forEach(tr=>tr.onclick=()=>drill(+tr.dataset.k));
+  renderQuedas();
   document.getElementById('rankSub').textContent=`${list.length.toLocaleString('pt-BR')} itens · ${per} ${CUR} vs ${PREV}`+(L==='forn'?' · clique numa indústria para ver os produtos dela':'')+(list.length>500?' · mostrando 500 primeiros':'');
 }
+/* ---------- Maiores quedas por cliente (PDV): real do período vs mesmo período do ano anterior ---------- */
+let QD_ROWS=[];
+function qdPdvName(op,pdv){ if(!TK.cad||!TK.cad.pdv) return ''; if(!qdPdvName.m||qdPdvName.src!==TK.tasks){ qdPdvName.m=new Map(); qdPdvName.src=TK.tasks; if(TK.tasks) TK.tasks.rows.forEach(t=>{ const k=normS(String(t.op)); if(!qdPdvName.m.has(k)) qdPdvName.m.set(k,String(t.unb)); }); }
+  const u=qdPdvName.m.get(normS(String(op))); return u?(TK.cad.pdv.get(u+'|'+parseInt(pdv))||''):''; }
+const qdCod=v=>String(v).split('|').pop().trim();
+function renderQuedas(){ const box=document.getElementById('qdBox'), bt=document.getElementById('qdBtn'); bt.classList.toggle('on',!!state.qd); bt.textContent=state.qd?'📉 Maiores quedas ✓':'📉 Maiores quedas'; box.hidden=!state.qd; if(!state.qd) return;
+  const S=state.qdSel, sc=S?DB.cols[S.L]:null, nP=DB.dict.pdv.length, by=new Map(), oc=DB.cols.op, pc=DB.cols.pdv, stc=DB.cols.setor;
+  for(let i=0;i<DB.n;i++){ const a=DB.ano[i]; if(a!==CUR&&a!==PREV) continue; if(!passes(i)) continue; if(!inMonths(DB.mes[i])) continue; if(S&&sc[i]!==S.k) continue;
+    const k=oc[i]*nP+pc[i]; let x=by.get(k); if(!x){ x={op:oc[i],p:pc[i],st:stc[i],r:0,a:0}; by.set(k,x);} if(a===CUR){ x.r+=DB.gmv[i]; x.st=stc[i]; } else x.a+=DB.gmv[i]; }
+  QD_ROWS=[...by.values()].map(x=>({...x,d:x.r-x.a})).filter(x=>x.d<0).sort((x,y)=>x.d-y.d);
+  const tot=QD_ROWS.reduce((s,x)=>s+x.d,0), parou=QD_ROWS.filter(x=>x.r<=0).length;
+  document.getElementById('qdTtl').textContent='Maiores quedas por cliente'+(S?' · '+S.name:' · todo o Marketplace');
+  document.getElementById('qdSub').textContent=`${QD_ROWS.length.toLocaleString('pt-BR')} clientes em queda · ${fmtFull(-tot)} a menos que ${PREV} · ${parou.toLocaleString('pt-BR')} pararam de comprar`+(S?'':' · clique numa linha do ranking para filtrar')+(QD_ROWS.length>300?' · mostrando os 300 maiores':'');
+  document.getElementById('qdClr').hidden=!S;
+  let h=`<thead><tr><th>#</th><th>Operação</th><th>RN</th><th>PDV</th><th style="text-align:left">Nome PDV</th><th>AA ${PREV}</th><th>Real ${CUR}</th><th>Var R$</th><th>Var %</th></tr></thead><tbody>`;
+  QD_ROWS.slice(0,300).forEach((x,i)=>{ const op=DB.dict.op[x.op], st=DB.dict.setor[x.st], nm=qdPdvName(op,qdCod(DB.dict.pdv[x.p]));
+    h+=`<tr><td class="muted">${i+1}</td><td>${esc(String(op).replace(/^Cobeb\s*-?\s*/i,''))}</td><td title="${esc(rnName(st)||'')}">${esc(String(st))}${rnName(st)?' · '+esc(rnName(st)):''}</td><td>${esc(qdCod(DB.dict.pdv[x.p]))}</td><td style="text-align:left">${esc(nm)}</td><td>${fmtFull(x.a)}</td><td>${x.r<=0?'<span class="down">parou</span>':fmtFull(x.r)}</td><td class="down">${fmtFull(x.d)}</td><td class="down">${fmtP(pct(x.r,x.a))}</td></tr>`; });
+  document.getElementById('qdTbl').innerHTML=h+'</tbody>'; }
+document.getElementById('qdBtn').onclick=()=>{ state.qd=!state.qd; if(!state.qd) state.qdSel=null; render(); };
+document.getElementById('qdClr').onclick=()=>{ state.qdSel=null; render(); };
+document.getElementById('qdXls').onclick=async()=>{ if(!QD_ROWS.length){ alert('Nenhum cliente em queda com esses filtros.'); return; } const S=state.qdSel;
+  const rows=QD_ROWS.map(x=>{ const op=DB.dict.op[x.op], st=DB.dict.setor[x.st]; return {op:String(op).replace(/^Cobeb\s*-?\s*/i,''),rn:+st||st,nrn:rnName(st)||'',pdv:+qdCod(DB.dict.pdv[x.p])||qdCod(DB.dict.pdv[x.p]),npdv:qdPdvName(op,qdCod(DB.dict.pdv[x.p])),a:x.a,r:x.r,d:x.d,p:x.a?x.r/x.a-1:null,sit:x.r<=0?'Parou de comprar':'Caiu'}; });
+  const cols=[{k:'op',h:'Operação',w:15},{k:'rn',h:'RN',w:7},{k:'nrn',h:'Nome RN',w:24,al:'left'},{k:'pdv',h:'PDV',w:8},{k:'npdv',h:'Nome PDV',w:34,al:'left',b:true},{k:'a',h:'AA '+PREV,w:13,fmt:'"R$" #,##0',sum:1},{k:'r',h:'Real '+CUR,w:13,fmt:'"R$" #,##0',sum:1},{k:'d',h:'Var R$',w:13,fmt:'"R$" #,##0',sum:1,style:()=>({color:'FFC62828'})},{k:'p',h:'Var %',w:9,fmt:'0.0%',style:()=>({color:'FFC62828'})},{k:'sit',h:'Situação',w:16,style:v=>/Parou/.test(v)?{color:'FFC62828',bold:true}:null}];
+  const nm=(S?S.name:'Marketplace').replace(/[^\w\sÀ-ú.-]/g,'').slice(0,40);
+  try{ await xlStyledWrite([{name:'Maiores quedas',cols,rows,total:true}],`Maiores quedas ${nm}.xlsx`); }catch(e){ const ws=XLSX.utils.json_to_sheet(rows), wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Maiores quedas'); XLSX.writeFile(wb,`Maiores quedas ${nm}.xlsx`); } };
 /* ---------- Análises: SKU/PDV ---------- */
 // Conta SKUs distintos por (grupo, mês, PDV). grupo = null (geral), 'seg' ou 'forn'.
 function passesAmb(j){
