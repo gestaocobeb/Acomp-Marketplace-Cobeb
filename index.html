@@ -972,7 +972,7 @@ async function readFile(file,onlyAmb){
     mine.add(ym);
     addRow(BUILDER,o); meta.rows++; meta.sum+=gmv;
   }
-  mine.forEach(y=>{MKTP_YM.add(y); BATCH_YM.add(y);});
+  mine.forEach(y=>{MKTP_YM.add(y); BATCH_YM.add(y);}); meta.yms=[...mine];
   if(ftTmp.size) ftReplace(ftTmp);
   if(pvTmp.size) pvApply(pvTmp);
   return meta;
@@ -998,6 +998,11 @@ document.getElementById('file').onchange=async e=>{
     try{ if(TK.tasks){ const n=await tkMesFromFile(f); if(n) console.log('tarefas: vendas do mês do Self Service',n); } }catch(err){ console.warn('tarefas',err); }
     try{ if(ES){ const g=await esUpload(f,'PM'); if(g.length){ await esSave(); ES_MSG='<b class="up">✔ Self Service: '+[...new Set(g)].join(', ')+'</b>'; } } }catch(err){ console.warn('estoque',err); }
   }
+  // arquivos antigos cujos meses foram todos substituídos agora saem da lista (e o aviso de export cortado deles some)
+  { const novos=new Set([...e.target.files].map(f=>f.name)), rep=FILES.some(m=>novos.has(m.name)&&m.replaced&&m.replaced.size);
+    FILES=FILES.filter(m=>{ if(novos.has(m.name)||m.error) return true;
+      if(m.yms&&m.yms.length) return !m.yms.every(y=>BATCH_YM.has(y));
+      return !(rep&&m.truncated&&!m.onlyAmb); }); }
   e.target.value='';
   DB=BUILDER.ano.length?finalize(BUILDER):null;
   initPeriod(); render(); salesSave().then(render);
