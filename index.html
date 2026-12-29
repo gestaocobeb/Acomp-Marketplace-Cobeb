@@ -2340,12 +2340,22 @@ function desRender(){ const el=document.getElementById('desTbl'), K=document.get
   let h='<thead><tr><th>GV / Setor</th><th>Tipo</th><th>Paga por</th><th class="n">Cob. real</th><th class="n">1ª faixa</th><th class="n">2ª faixa</th><th class="n">% 1ª</th><th class="n">Tend. cob.</th><th class="n">Fat. real</th>'+(hasF?'<th class="n">1ª faixa</th><th class="n">2ª faixa</th><th class="n">% 1ª</th>':'')+'<th class="n">Tend. fat.</th><th class="n">Faixa</th><th class="n">Prêmio</th></tr></thead><tbody>';
   const row=(nm,x,lv,tipo,inc)=>{ const pc1=x.c1?x.rc/x.c1:0, pf1=x.f1?x.rf/x.f1:0, fx=x.fx;
     return `<tr class="lv${lv}"><td>${nm}</td><td>${tipo||''}</td><td>${inc==='fat'?'Faturamento':(inc==='cob'?'Cobertura':'')}</td>${cell(x.rc,x.c1,x.c2,0,inc==='cob')}<td class="n">${f0(x.c1)}</td><td class="n">${f0(x.c2)}</td><td class="n ${pc1>=1?'up':'down'}">${pc(pc1)}</td><td class="n">${f0(x.tc)}</td>${cell(x.rf,x.f1,x.f2,1,inc==='fat')}${hasF?`<td class="n">${fR(x.f1)}</td><td class="n">${fR(x.f2)}</td><td class="n ${pf1>=1?'up':'down'}">${pc(pf1)}</td>`:''}<td class="n">${fR(x.tf)}</td><td class="n">${fx==null?'':(fx?fx+'ª':'—')}</td><td class="n">${x.pr!=null?fR(x.pr):''}</td></tr>`; };
-  gvs.forEach(g=>{ const l=C.rn.filter(r=>r.gv===g), inc=l.filter(r=>r.inc==='fat').length>l.length/2?'fat':'cob';
-    const a={c1:sum(l,'c1'),c2:sum(l,'c2'),f1:sum(l,'f1'),f2:sum(l,'f2'),rc:sum(l,'rc'),rf:sum(l,'rf'),tc:sum(l,'tc'),tf:sum(l,'tf')}; const v=inc==='cob'?a.rc:a.rf, m1=inc==='cob'?a.c1:a.f1, m2=inc==='cob'?a.c2:a.f2; a.fx=v>=m2?2:(v>=m1?1:0);
-    const gp=(DES.fun.find(f=>/^GV/i.test(f.n))||{p1:250}).p1; a.pr=a.fx===2?gp*2:(a.fx===1?gp:0);
-    h+=row('GV '+g+' · '+[...new Set(l.map(r=>String(r.op).replace(/^Cobeb\s*-?\s*/i,'')))].join(' + '),a,1,'',inc);
-    l.forEach(r=>{ h+=row('Setor '+r.st+(rnName(r.st)?' · '+esc(rnName(r.st)):''),r,2,r.tipo,r.inc); }); });
-  const tt={...T,tc:T.rc*C.k,tf:T.rf*C.k,fx:null,pr:null}; h+=row('<b>Total</b>',tt,0,'',''); el.innerHTML=h+'</tbody>';
+  // Cobeb Total (meta corporativa) > Operação > GV > RN
+  const opOf=r=>String(r.op||'').replace(/^Cobeb\s*-?\s*/i,'').trim()||'—';
+  const agg=l=>({c1:sum(l,'c1'),c2:sum(l,'c2'),f1:sum(l,'f1'),f2:sum(l,'f2'),rc:sum(l,'rc'),rf:sum(l,'rf'),tc:sum(l,'tc'),tf:sum(l,'tf')});
+  const corpPr=(DES.fun||[]).filter(f=>!/^(RN|GV)/i.test(f.n)).reduce((s,f)=>s+(f.q||0)*(corpFx===2?f.p2:(corpFx===1?f.p1:0)),0);
+  h+=row('<b>Cobeb Total</b> <span class="muted small" style="font-weight:500">· meta corporativa ('+pc(DES.g1)+' e '+pc(DES.g2)+' da 1ª faixa)</span>',{...agg(C.rn),c1:cg1,c2:cg2,fx:corpFx,pr:corpPr},0,'','cob');
+  const gvOp=new Map(); gvs.forEach(g=>{ const cnt={}; C.rn.filter(r=>r.gv===g).forEach(r=>{ const o=opOf(r); cnt[o]=(cnt[o]||0)+1; }); gvOp.set(g,Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0]); });
+  const ORD=['Para de Minas','Pará de Minas','Lagoa da Prata','Abaete','Abaeté'], oi=o=>{ const i=ORD.findIndex(x=>normS(x)===normS(o)); return i<0?99:i; };
+  const ops=[...new Set(gvs.map(g=>gvOp.get(g)))].sort((a,b)=>oi(a)-oi(b)||String(a).localeCompare(String(b)));
+  ops.forEach(o=>{ const gl=gvs.filter(g=>gvOp.get(g)===o).sort((a,b)=>+a-+b), lo=C.rn.filter(r=>gl.includes(r.gv));
+    h+=row('<b>Cobeb '+esc(o)+'</b>',{...agg(lo),fx:null,pr:null},1,'','');
+    gl.forEach(g=>{ const l=C.rn.filter(r=>r.gv===g), inc=l.filter(r=>r.inc==='fat').length>l.length/2?'fat':'cob';
+      const a=agg(l); const v=inc==='cob'?a.rc:a.rf, m1=inc==='cob'?a.c1:a.f1, m2=inc==='cob'?a.c2:a.f2; a.fx=v>=m2?2:(v>=m1?1:0);
+      const gp=(DES.fun.find(f=>/^GV/i.test(f.n))||{p1:250}).p1; a.pr=a.fx===2?gp*2:(a.fx===1?gp:0);
+      h+=row('GV '+g+(gvName(g)?' · '+esc(gvName(g)):''),a,2,'',inc);
+      l.slice().sort((x,y)=>+x.st-+y.st).forEach(r=>{ h+=row('Setor '+r.st+(rnName(r.st)?' · '+esc(rnName(r.st)):''),r,3,r.tipo,r.inc); }); }); });
+  el.innerHTML=h+'</tbody>';
   FN.innerHTML='<thead><tr><th>Função</th><th class="n">Pessoas</th><th>Mede</th><th class="n">Situação</th><th class="n">Prêmio por pessoa</th><th class="n">Total</th></tr></thead><tbody>'+(DES.fun||[]).map(f=>{ let fx=null, nP=f.q, tot=0, sit='';
       if(/^RN/i.test(f.n)&&!/Rota\)|ASR\)/.test('')&&!/^RN (Rota|ASR)\b/i.test(f.n)){ const l=C.rn; tot=sum(l,'pr'); sit=`${l.filter(r=>r.fx).length} de ${l.length} na faixa`; }
       else if(/^RN Rota/i.test(f.n)){ const l=C.rn.filter(r=>r.tipo==='Rota'); tot=sum(l,'pr'); sit=`${l.filter(r=>r.fx).length} de ${l.length} na faixa`; }
