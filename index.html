@@ -359,7 +359,7 @@ details summary{cursor:pointer;color:var(--text-2);font-size:12px;margin-top:8px
 .homeCard.first{background:#f7f5f1;border-color:#f0c97a}.homeCard.first b{color:#b34a00}
 .homeIco{width:64px;height:64px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:30px}
 .homeTxt{display:flex;flex-direction:column;gap:12px}.homeTxt b{font-size:22px;font-weight:700;color:var(--text);line-height:1.2}.homeTxt span{font-size:15px;line-height:1.55;color:var(--text-2)}
-nav button[data-tab]:not([data-tab=home]),nav button[disabled]{display:none!important} .navCrumb{align-self:center;font-weight:700;color:var(--brand);font-size:15px;margin-right:auto;padding-left:4px}
+nav button[data-tab]:not([data-tab=home]),nav button[disabled]{display:none!important} #tkSub button[hidden]{display:none!important} .navCrumb{align-self:center;font-weight:700;color:var(--brand);font-size:15px;margin-right:auto;padding-left:4px}
 .homeGo{grid-column:1/-1;font-size:14px;color:var(--text-2)}.homeCard.first .homeGo{color:#b34a00}
 </style>
 </head>
@@ -652,7 +652,7 @@ D-1 e M-1 são automáticos.">ⓘ</span>
       </div>
       <div id="tkWarn"></div>
     </section>
-    <div class="seg" id="tkSub" style="margin:0 0 12px"><button data-s="main" class="on">📊 Acompanhamento</button><button data-s="mat">☀ Matinal</button><button data-s="mp">🎯 Meta parcial</button><button data-s="des">🏆 Incentivo Croques</button><button data-s="pq" hidden>🔎 Consulta PDV</button></div>
+    <div class="seg" id="tkSub" style="margin:0 0 12px"><button data-s="main" class="on">📊 Acompanhamento</button><button data-s="mat">☀ Matinal</button><button data-s="mp">🎯 Meta parcial</button><button data-s="des" hidden>🏆 Incentivo Croques</button><button data-s="pq" hidden>🔎 Consulta PDV</button></div>
     <div id="tkPq" hidden><section class="card"><div class="cardHead"><h2>Consulta PDV · o que o cliente já comprou de Marketplace no mês</h2></div>
       <div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap"><label class="f">Código do PDV<input id="pqPdv" inputmode="numeric" placeholder="ex.: 5075" style="width:140px"></label><label class="f">Setor (RN)<input id="pqSt" inputmode="numeric" placeholder="ex.: 231" style="width:110px" list="pqStL"></label><datalist id="pqStL"></datalist><button class="btn" id="pqGo">Buscar</button><span class="muted small" id="pqMsg"></span><span style="flex:1"></span><button class="btn small" id="pqHtml" title="Gera um arquivo HTML leve, para o vendedor abrir no celular e consultar qualquer PDV, com os dados importados hoje">📱 Gerar HTML para vendedores</button></div>
       <div id="pqOut" style="margin-top:14px"></div></section></div>
@@ -1179,7 +1179,7 @@ function render(){
   if(SALES_SAVED&&FILES.length){ fi.textContent+=` · salvo ${new Date(SALES_SAVED).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`; fi.title+='\n\nOs relatórios carregados ficam salvos neste navegador e valem nas próximas versões do painel.'; }
   renderWarnings();
   document.getElementById('tabHome').hidden = state.tab!=='home';
-  { const nb=document.querySelector(`nav button[data-tab="${state.tab}"]`), cr=document.getElementById('navCrumb'); cr.textContent=state.tab==='home'||!nb?'':'› '+nb.textContent.trim(); }
+  { const nb=document.querySelector(`nav button[data-tab="${state.tab}"]`), cr=document.getElementById('navCrumb'); cr.textContent=state.tab==='home'||!nb?'':'› '+(state.tab==='tarefas'&&typeof OP!=='undefined'&&OP.sub==='des'?'Incentivo Croques':(state.tab==='tarefas'&&typeof OP!=='undefined'&&OP.sub==='pq'?'Consulta PDV':nb.textContent.trim())); }
   if(state.tab==='home'){ ['app','emptyState','tabTarefas','tabEstoque','tabReuniao','tabAtual'].forEach(id=>{ const e=document.getElementById(id); if(e) e.hidden=true; }); renderHome(); return; }
   document.getElementById('tabTarefas').hidden = state.tab!=='tarefas';
   document.getElementById('tabEstoque').hidden = !(state.tab==='estoque'||state.tab==='pricing');
@@ -3539,7 +3539,7 @@ function renderOpo(){
   document.getElementById('tkMp').hidden=OP.sub!=='mp';
   document.getElementById('tkDes').hidden=OP.sub!=='des';
   document.getElementById('tkPq').hidden=OP.sub!=='pq';
-  { const hd=document.querySelector('#tabTarefas > section.card'), sb=document.getElementById('tkSub'); if(hd) hd.hidden=OP.sub==='pq'; if(sb) sb.hidden=OP.sub==='pq'; } if(OP.sub==='pq') pqInit(); if(OP.sub==='des'){ desRender(); }
+  { const hd=document.querySelector('#tabTarefas > section.card'), sb=document.getElementById('tkSub'); const solo=OP.sub==='pq'||OP.sub==='des'; if(hd) hd.hidden=solo; if(sb) sb.hidden=solo; } if(OP.sub==='pq') pqInit(); if(OP.sub==='des'){ desRender(); }
   if(OP.sub==='mat'){ renderMatinal(); }
   if(OP.sub==='mp'){ renderMetaParcial(); }
   document.querySelectorAll('#tkSub button').forEach(b=>b.classList.toggle('on',b.dataset.s===OP.sub));
