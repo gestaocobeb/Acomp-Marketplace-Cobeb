@@ -1970,7 +1970,7 @@ function ressParse(rows){ const out=[]; const opOf=t=>/PARA DE MINAS|PARÁ DE MI
   return out; }
 document.getElementById('upDes').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return;
   try{ const d=desParse(XLSX.read(await f.arrayBuffer(),{type:'array'})); if(!d){ alert('Não achei a aba "Metas por RN" com as colunas do desafio nesse arquivo.'); return; }
-    DES=d; await TKSTORE.set('desafio',d); renderAtual(); alert(`Desafio ${d.ind}: ${d.rn.length} setores importados. Veja em Tarefas › 🏆 Desafio.`); }catch(err){ alert('Erro ao ler o arquivo: '+err.message); } };
+    d.at=Date.now(); DES=d; await TKSTORE.set('desafio',d); renderAtual(); alert(`Desafio ${d.ind}: ${d.rn.length} setores importados. Veja em Tarefas › 🏆 Desafio.`); }catch(err){ alert('Erro ao ler o arquivo: '+err.message); } };
 document.getElementById('upRess').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return;
   try{ const wb=/\.(csv|txt)$/i.test(f.name)?await readCsvWb(f):XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
     let l=[]; wb.SheetNames.forEach(sn=>{ l=l.concat(ressParse(XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null}))); });
@@ -2299,7 +2299,7 @@ document.getElementById('pqGo').onclick=pqRun; ['pqPdv','pqSt'].forEach(id=>docu
 // ===== Desafio de indústria (ex.: Croques): metas por RN importadas da planilha; real pelo Self Service do mês (cobertura = PDVs com compra; faturamento = GMV)
 const EMB_DESAFIO=/*__DESAFIO__*/null;   // metas embutidas só no arquivo com dados
 let DES=null;
-async function desLoad(){ const v=await TKSTORE.get('desafio'); DES=(v&&v.rn)?v:(EMB_DESAFIO||null); }
+async function desLoad(){ const v=await TKSTORE.get('desafio'); DES=(v&&v.rn&&!(EMB_DESAFIO&&(EMB_DESAFIO.at||0)>(v.at||0)))?v:(EMB_DESAFIO||(v&&v.rn?v:null)); }
 function desParse(wb){ const sh=wb.Sheets['Metas por RN']; if(!sh) return null; const rows=XLSX.utils.sheet_to_json(sh,{header:1,raw:true,defval:null});
   const h=rows.findIndex(r=>r&&r.some(x=>/^Setor/i.test(String(x||'')))); if(h<0) return null; const H=rows[h].map(x=>String(x||'')); const ci=re=>H.findIndex(x=>re.test(x));
   const ix={op:ci(/^Opera/),gv:ci(/^GV$/),st:ci(/^Setor/),tp:ci(/^Tipo/),inc:ci(/^Incentivo/),c1:ci(/^1ª faixa cobertura \(/),f1:ci(/^1ª faixa faturamento/),c2:ci(/^2ª faixa cobertura/),f2:ci(/^2ª faixa faturamento/),p1:ci(/^Prêmio 1/),p2:ci(/^Prêmio 2/)};
@@ -2347,9 +2347,9 @@ function desRender(){ const el=document.getElementById('desTbl'), K=document.get
     +kp('RNs na faixa',`${C.rn.filter(r=>r.fx>=1).length} / ${C.rn.length}`,`${C.rn.filter(r=>r.fx===2).length} na 2ª faixa · ${fR(paga)} em prêmios de RN`);
   const gvs=[...new Set(C.rn.map(r=>r.gv))];
   const cell=(v,m1,m2,isF,pay)=>{ const fx=v>=m2&&m2>0?2:(v>=m1&&m1>0?1:0); return `<td class="n ${pay?(fx?'up':'down'):''}" style="${pay?'font-weight:700':''}">${isF?fR(v):f0(v)}</td>`; };
-  let h='<thead><tr><th>GV / Setor</th><th>Tipo</th><th>Paga por</th><th class="n">Cob. real</th><th class="n">1ª faixa</th><th class="n">2ª faixa</th><th class="n">% 1ª</th><th class="n">Tend. cob.</th><th class="n">Fat. real</th>'+(hasF?'<th class="n">1ª faixa</th><th class="n">2ª faixa</th><th class="n">% 1ª</th>':'')+'<th class="n">Tend. fat.</th><th class="n">Faixa</th><th class="n">Prêmio</th></tr></thead><tbody>';
-  const row=(nm,x,lv,tipo,inc)=>{ const pc1=x.c1?x.rc/x.c1:0, pf1=x.f1?x.rf/x.f1:0, fx=x.fx;
-    return `<tr class="lv${lv}"><td>${nm}</td><td>${tipo||''}</td><td>${inc==='fat'?'Faturamento':(inc==='cob'?'Cobertura':'')}</td>${cell(x.rc,x.c1,x.c2,0,inc==='cob')}<td class="n">${f0(x.c1)}</td><td class="n">${f0(x.c2)}</td><td class="n ${pc1>=1?'up':'down'}">${pc(pc1)}</td><td class="n">${f0(x.tc)}</td>${cell(x.rf,x.f1,x.f2,1,inc==='fat')}${hasF?`<td class="n">${fR(x.f1)}</td><td class="n">${fR(x.f2)}</td><td class="n ${pf1>=1?'up':'down'}">${pc(pf1)}</td>`:''}<td class="n">${fR(x.tf)}</td><td class="n">${fx==null?'':(fx?fx+'ª':'—')}</td><td class="n">${x.pr!=null?fR(x.pr):''}</td></tr>`; };
+  let h='<thead><tr><th>GV / Setor</th><th>Tipo</th><th class="n">Meta 1ª faixa</th><th class="n">Meta 2ª faixa</th><th class="n">Real cob.</th><th class="n">Ating. 1ª faixa</th><th class="n">Ating. 2ª faixa</th><th class="n">Prêmio</th><th class="n">Tend. cob.</th><th class="n">Fat. real</th><th class="n">Tend. fat.</th></tr></thead><tbody>';
+  const row=(nm,x,lv,tipo,inc)=>{ const a1=x.c1?x.rc/x.c1:0, a2=x.c2?x.rc/x.c2:0, fx=x.fx;
+    return `<tr class="lv${lv}"><td>${nm}</td><td>${tipo||''}</td><td class="n">${f0(x.c1)}</td><td class="n">${f0(x.c2)}</td>${cell(x.rc,x.c1,x.c2,0,inc==='cob')}<td class="n ${a1>=1?'up':'down'}">${pc(a1)}</td><td class="n ${a2>=1?'up':'down'}">${pc(a2)}</td><td class="n" style="font-weight:700">${x.pr!=null?fR(x.pr)+(fx?` <span class="muted small" style="font-weight:500">${fx}ª</span>`:''):''}</td><td class="n">${f0(x.tc)}</td><td class="n">${fR(x.rf)}</td><td class="n">${fR(x.tf)}</td></tr>`; };
   // Cobeb Total (meta corporativa) > Operação > GV > RN
   const opOf=r=>String(r.op||'').replace(/^Cobeb\s*-?\s*/i,'').trim()||'—';
   const agg=l=>({c1:sum(l,'c1'),c2:sum(l,'c2'),f1:sum(l,'f1'),f2:sum(l,'f2'),rc:sum(l,'rc'),rf:sum(l,'rf'),tc:sum(l,'tc'),tf:sum(l,'tf')});
