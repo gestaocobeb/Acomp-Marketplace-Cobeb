@@ -194,33 +194,33 @@ tr.tog td:first-child{cursor:pointer}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 #tabAnal .tablewrap{max-height:560px}
 details summary{cursor:pointer;color:var(--text-2);font-size:12px;margin-top:8px}
-#matTable .grpHead th,
+#matTable .grpHead th,#mpTable .grpHead th,
 #matPrev .grpHead th{position:static;font-size:11px;padding:6px 8px;text-align:center;letter-spacing:.08em}
-#matTable .grpHead .gAc,
+#matTable .grpHead .gAc,#mpTable .grpHead .gAc,
 #matPrev .grpHead .gAc{background:#e8eef7;color:var(--brand)}
-#matTable .grpHead .gPd,
+#matTable .grpHead .gPd,#mpTable .grpHead .gPd,
 #matPrev .grpHead .gPd{background:var(--brand-y);color:#3a2a00;border-radius:8px 8px 0 0}
-#matTable .grpHead th:first-child,
+#matTable .grpHead th:first-child,#mpTable .grpHead th:first-child,
 #matPrev .grpHead th:first-child{background:transparent}
-#matTable thead tr:nth-child(2) th,
+#matTable thead tr:nth-child(2) th,#mpTable thead tr:nth-child(2) th,
 #matPrev thead tr:nth-child(2) th{position:static}
-#matTable thead tr:nth-child(2) th.pd,
+#matTable thead tr:nth-child(2) th.pd,#mpTable thead tr:nth-child(2) th.pd,
 #matPrev thead tr:nth-child(2) th.pd{background:#c99410;color:#fff}
-#matTable td.pd,
+#matTable td.pd,#mpTable td.pd,
 #matPrev td.pd{background:#fff8e1}
-#matTable tr.lv0 td.pd,
+#matTable tr.lv0 td.pd,#mpTable tr.lv0 td.pd,
 #matPrev tr.lv0 td.pd{background:#ffefbf}
-#matTable .pd1,
+#matTable .pd1,#mpTable .pd1,
 #matPrev .pd1{border-left:3px solid var(--brand-y)}
-#matTable,
+#matTable,#mpTable,
 #matPrev{table-layout:fixed;width:100%}
-#matTable thead tr:nth-child(2) th:not(:first-child),#matTable tbody td:not(:first-child),
+#matTable thead tr:nth-child(2) th:not(:first-child),#mpTable thead tr:nth-child(2) th:not(:first-child),#matTable tbody td:not(:first-child),#mpTable tbody td:not(:first-child),
 #matPrev thead tr:nth-child(2) th:not(:first-child),#matPrev tbody td:not(:first-child){text-align:center;padding-left:6px;padding-right:6px}
-#matTable .grpHead th:first-child,#matTable thead tr:nth-child(2) th:first-child,#matTable tbody td:first-child,
+#matTable .grpHead th:first-child,#mpTable .grpHead th:first-child,#matTable thead tr:nth-child(2) th:first-child,#mpTable thead tr:nth-child(2) th:first-child,#matTable tbody td:first-child,#mpTable tbody td:first-child,
 #matPrev .grpHead th:first-child,#matPrev thead tr:nth-child(2) th:first-child,#matPrev tbody td:first-child{width:28%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#matTable thead tr:nth-child(2) th,
+#matTable thead tr:nth-child(2) th,#mpTable thead tr:nth-child(2) th,
 #matPrev thead tr:nth-child(2) th{white-space:normal;line-height:1.2;vertical-align:middle}
-@media (prefers-color-scheme: dark){#matTable td.pd,#matPrev td.pd{background:#2e2610}#matTable tr.lv0 td.pd,#matPrev tr.lv0 td.pd{background:#3a3014}#matTable .grpHead .gAc,#matPrev .grpHead .gAc{background:#1d2a3d;color:#9cc2f0}}
+@media (prefers-color-scheme: dark){#matTable td.pd,#mpTable td.pd,#matPrev td.pd{background:#2e2610}#matTable tr.lv0 td.pd,#mpTable tr.lv0 td.pd,#matPrev tr.lv0 td.pd{background:#3a3014}#matTable .grpHead .gAc,#mpTable .grpHead .gAc,#matPrev .grpHead .gAc{background:#1d2a3d;color:#9cc2f0}}
 #opRes .grpHead th{position:static;font-size:11px;padding:6px 8px;text-align:center;letter-spacing:.08em}
 #matOpo .grpHead th{position:static;font-size:11px;padding:6px 8px;text-align:center;letter-spacing:.08em}
 #opRes .grpHead .gAc{background:#e8eef7;color:var(--brand)}
@@ -652,7 +652,7 @@ D-1 e M-1 são automáticos.">ⓘ</span>
       </div>
       <div id="tkWarn"></div>
     </section>
-    <div class="seg" id="tkSub" style="margin:0 0 12px"><button data-s="main" class="on">📊 Acompanhamento</button><button data-s="mat">☀ Matinal</button><button data-s="des">🏆 Incentivo Croques</button><button data-s="pq" hidden>🔎 Consulta PDV</button></div>
+    <div class="seg" id="tkSub" style="margin:0 0 12px"><button data-s="main" class="on">📊 Acompanhamento</button><button data-s="mat">☀ Matinal</button><button data-s="mp">🎯 Meta parcial</button><button data-s="des">🏆 Incentivo Croques</button><button data-s="pq" hidden>🔎 Consulta PDV</button></div>
     <div id="tkPq" hidden><section class="card"><div class="cardHead"><h2>Consulta PDV · o que o cliente já comprou de Marketplace no mês</h2></div>
       <div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap"><label class="f">Código do PDV<input id="pqPdv" inputmode="numeric" placeholder="ex.: 5075" style="width:140px"></label><label class="f">Setor (RN)<input id="pqSt" inputmode="numeric" placeholder="ex.: 231" style="width:110px" list="pqStL"></label><datalist id="pqStL"></datalist><button class="btn" id="pqGo">Buscar</button><span class="muted small" id="pqMsg"></span><span style="flex:1"></span><button class="btn small" id="pqHtml" title="Gera um arquivo HTML leve, para o vendedor abrir no celular e consultar qualquer PDV, com os dados importados hoje">📱 Gerar HTML para vendedores</button></div>
       <div id="pqOut" style="margin-top:14px"></div></section></div>
@@ -689,6 +689,23 @@ D-1 e M-1 são automáticos.">ⓘ</span>
         <div class="tablewrap"><table id="tkTipo"></table></div>
       </section>
     </div>
+    </div>
+    <div id="tkMp" hidden>
+      <section class="card">
+        <div class="row" style="justify-content:space-between;align-items:flex-start">
+          <div><h2 id="mpTitle">🎯 Meta parcial · Tarefas Marketplace</h2><div class="sub" id="mpSub"></div></div>
+          <div class="row" style="align-items:center;gap:8px"><span class="muted small">Ver até:</span><div class="seg" id="mpLvl"><button data-l="op">Operação</button><button data-l="gv">GV</button><button data-l="rn">RN</button></div></div>
+        </div>
+        <div class="row" style="margin-top:10px;align-items:flex-end;gap:12px;flex-wrap:wrap">
+          <label class="f">Meta parcial de hoje (tarefas)<input id="mpMeta" type="number" min="0" step="1" style="width:120px"></label>
+          <label class="f">Peso da lacuna do mês<select id="mpPeso" style="min-width:250px"><option value="0.6">60% lacuna · 40% oportunidade</option><option value="0.7">70% lacuna · 30% oportunidade</option><option value="0.8">80% lacuna · 20% oportunidade</option><option value="0.9">90% lacuna · 10% oportunidade</option></select></label>
+          <span style="flex:1"></span><button class="btn small" id="mpXls">⬇ Excel do desdobramento</button>
+        </div>
+        <div class="row" id="mpFilters" style="margin-top:10px;align-items:flex-end"></div>
+        <div class="kpis" id="mpKpis" style="margin-top:12px"></div>
+        <div class="tableWrap" style="margin-top:12px"><table id="mpTable" class="matTbl"></table></div>
+        <p class="muted" style="font-size:12px;margin:8px 0 0">Como a meta parcial é dividida: uma parte vai pela <b>lacuna do mês</b> de cada RN (meta − validadas; quem já bateu fica com zero nessa parte) e a outra pelas <b>oportunidades</b> (tarefas ainda pendentes + oportunidades baixas na rota de hoje), assim quem já bateu também recebe meta. Nenhum RN recebe mais do que as tarefas que ainda tem pendentes; a sobra vai para os outros. Operação e GV = soma dos RNs. "Real hoje" = tarefas fechadas hoje pelos pedidos da Cora.</p>
+      </section>
     </div>
     <div id="tkMat" hidden>
       <section class="card">
@@ -3079,6 +3096,79 @@ function matPrevRender(fl){
   MAT_PREV={k,dd,wd,T,html:h+'</tbody>',sub:document.getElementById('matPrevS').textContent};
 }
 let MAT_PREV=null;
+/* ---------- Meta parcial do dia: desdobra N tarefas por RN pela lacuna do mês + oportunidades ---------- */
+const MP={lvl:'rn',f:{}}; let MP_LAST=null;
+try{ const sv=JSON.parse(localStorage.getItem('mpCfg')||'{}'); MP.meta=sv.meta!=null?+sv.meta:372; MP.peso=sv.peso||'0.7'; }catch(e){ MP.meta=372; MP.peso='0.7'; }
+const mpSave=()=>{ try{ localStorage.setItem('mpCfg',JSON.stringify({meta:MP.meta,peso:MP.peso})); }catch(e){} };
+function mpAlloc(leaves,T,w){
+  leaves.forEach(x=>{ x.gap=Math.max(0,(x.meta||0)-x.val); x.pend=Math.max(0,x.tt-x.val-(x.hoje||0)); x.opp=x.pend+(x.opo||0); x.cap=x.pend+(x.hoje||0); x.mp=0; });
+  let rest=T, act=leaves.filter(x=>x.cap>0);
+  for(let it=0; it<20&&rest>1e-9&&act.length; it++){
+    const G=act.reduce((s,x)=>s+x.gap,0), O=act.reduce((s,x)=>s+x.opp,0); const wg=G>0?w:0, wo=O>0?1-wg:0, tw=wg+wo; if(!tw) break;
+    let over=0; act.forEach(x=>{ const sh=((wg?wg*x.gap/G:0)+(wo?wo*x.opp/O:0))/tw; x.mp+=rest*sh; if(x.mp>x.cap){ over+=x.mp-x.cap; x.mp=x.cap; } });
+    rest=over; act=act.filter(x=>x.mp<x.cap-1e-9); }
+  // arredonda sem perder o total (maiores restos)
+  const tot=Math.min(T,leaves.reduce((s,x)=>s+x.cap,0)); leaves.forEach(x=>{ x.mpF=x.mp; x.mp=Math.floor(x.mp+1e-9); });
+  let falta=Math.round(tot)-leaves.reduce((s,x)=>s+x.mp,0);
+  leaves.filter(x=>x.mp<x.cap).sort((a,b)=>(b.mpF-b.mp)-(a.mpF-a.mp)||b.gap-a.gap).forEach(x=>{ if(falta>0&&x.mp<x.cap){ x.mp++; falta--; } });
+  return leaves; }
+function renderMetaParcial(){
+  const L=TK_LAST; if(!L){ document.getElementById('mpTable').innerHTML='<tbody><tr><td class="muted">Abra a aba Acompanhamento uma vez com as tarefas carregadas.</td></tr></tbody>'; return; }
+  const {DU,tree}=L, n0=v=>v==null?'—':(Math.round(v)||0).toLocaleString('pt-BR'), pc=v=>v==null?'—':(v*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+  const mi=document.getElementById('mpMeta'), ps=document.getElementById('mpPeso'); if(document.activeElement!==mi) mi.value=MP.meta; ps.value=MP.peso;
+  document.querySelectorAll('#mpLvl button').forEach(b=>b.classList.toggle('on',b.dataset.l===MP.lvl));
+  const leaves=[]; for(const op of Object.keys(tree)) for(const gv of Object.keys(tree[op])) for(const r of tree[op][gv]) leaves.push({op,gv,...r});
+  mpAlloc(leaves,+MP.meta||0,+MP.peso); MP_LAST=leaves;
+  const pass=(x,skip)=>['op','gv','rn'].every(d=>d===skip||!MP.f[d]||!MP.f[d].size||MP.f[d].has(String(x[d])));
+  const box=document.getElementById('mpFilters'); box.innerHTML='';
+  [['op','Operação'],['gv','GV'],['rn','RN']].forEach(([d,l])=>{
+    const vals=[...new Set(leaves.filter(x=>pass(x,d)).map(x=>String(x[d])))].sort((a,b)=>String(a).localeCompare(String(b),'pt-BR',{numeric:true}));
+    const lbl=v=>d==='gv'?opGvLbl(v):(d==='rn'?opRnLbl(v):(opLongTK[v]||v));
+    const sel=MP.f[d]?new Set(vals.map((v,i)=>MP.f[d].has(v)?i:-1).filter(i=>i>=0)):null;
+    box.appendChild(msel(l,vals.map((v,i)=>[i,lbl(v)]),sel,set=>{MP.f[d]=set?new Set([...set].map(i=>vals[i])):null;render();},{allowAll:true})); });
+  if(Object.values(MP.f).some(v=>v&&v.size)){ const bt=document.createElement('button'); bt.className='btn ghost small'; bt.textContent='Limpar filtros'; bt.onclick=()=>{MP.f={};render();}; box.appendChild(bt); }
+  const sel=leaves.filter(x=>pass(x));
+  const sum=list=>{ const o={meta:0,val:0,gap:0,opo:0,pend:0,mp:0,hoje:0}; list.forEach(x=>{ for(const k in o) o[k]+=(x[k]||0); }); o.pct=o.meta?o.val/o.meta:null; o.mn=DU.rest>0?Math.max(0,o.meta-o.val)/DU.rest:null; o.falta=Math.max(0,o.mp-o.hoje); o.ati=o.mp?o.hoje/o.mp:null; return o; };
+  const T=sum(sel), hoje=new Date(), dia=DIA_ORD[(hoje.getDay()+6)%7];
+  const fl=['gv','rn','op'].filter(d=>MP.f[d]&&MP.f[d].size).map(d=>[...MP.f[d]].map(v=>d==='gv'?opGvLbl(v):(d==='rn'?opRnLbl(v):(opLongTK[v]||v))).join(', '));
+  document.getElementById('mpTitle').textContent=`🎯 Meta parcial · Tarefas Marketplace · ${dia} ${hoje.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}`+(fl.length?' · '+fl.join(' · '):'');
+  const wp=Math.round(+MP.peso*100);
+  document.getElementById('mpSub').textContent=`Desafio de ${n0(+MP.meta)} tarefas hoje, dividido ${wp}% pela lacuna do mês e ${100-wp}% pelas oportunidades · ${DU.pas} de ${DU.tot} dias úteis · M.N = média necessária por dia para bater a meta do mês (${DU.rest} dias restantes)`;
+  const capTot=leaves.reduce((s,x)=>s+x.cap,0);
+  document.getElementById('mpKpis').innerHTML=`
+    <div class="kpi"><div class="l">Meta parcial hoje</div><div class="v">${n0(T.mp)}</div><div class="s">tarefas${capTot<+MP.meta?' · só há '+n0(capTot)+' pendentes':''}</div></div>
+    <div class="kpi"><div class="l">Real hoje</div><div class="v ${T.ati>=1?'up':''}">${n0(T.hoje)}</div><div class="s">${pc(T.ati)} da meta parcial</div></div>
+    <div class="kpi"><div class="l">Falta hoje</div><div class="v down">${n0(T.falta)}</div><div class="s">tarefas</div></div>
+    <div class="kpi"><div class="l">Lacuna do mês</div><div class="v">${n0(T.gap)}</div><div class="s">meta − validadas · ${pc(T.pct)} da meta</div></div>
+    <div class="kpi"><div class="l">M.N</div><div class="v">${n0(T.mn)}</div><div class="s">média necessária por dia</div></div>`;
+  const row=(cls,name,o,pad)=>`<tr class="${cls}"><td style="padding-left:${pad}px">${name}</td><td>${o.meta?n0(o.meta):'—'}</td><td>${n0(o.val)}</td><td class="${o.pct==null?'':(o.pct>=1?'up':'down')}">${pc(o.pct)}</td><td>${o.gap?n0(o.gap):'<span class="up">bateu</span>'}</td><td>${n0(o.mn)}</td><td>${n0(o.pend)}</td><td>${n0(o.opo)}</td><td class="pd pd1"><b>${n0(o.mp)}</b></td><td class="pd">${n0(o.hoje)}</td><td class="pd ${o.falta?'down':'up'}">${n0(o.falta)}</td><td class="pd ${o.ati==null?'':(o.ati>=1?'up':'down')}">${pc(o.ati)}</td></tr>`;
+  const first=MP.lvl==='op'?'Operação':(MP.lvl==='gv'?'GV':'Operação / GV / RN');
+  let h='<colgroup><col style="width:25%">'+'<col style="width:6.8%">'.repeat(11)+'</colgroup><thead><tr class="grpHead"><th></th><th colspan="7" class="gAc">Mês</th><th colspan="4" class="gPd">🎯 Meta parcial de hoje</th></tr><tr><th>'+first+'</th><th>Meta mês</th><th>Validadas</th><th>%</th><th>Lacuna</th><th>M.N</th><th>Pendentes</th><th>Oport. baixa</th><th class="pd pd1">Meta parcial</th><th class="pd">Real hoje</th><th class="pd">Falta</th><th class="pd">% hoje</th></tr></thead><tbody>';
+  if(sel.length) h+=row('lv0','<b>'+(fl.length?'Total selecionado':'Cobeb Total')+'</b>',T,12);
+  const ops=['PM','LP','AB',...Object.keys(tree).filter(o=>!['PM','LP','AB'].includes(o))].filter(o=>sel.some(x=>x.op===o)), byNum=(a,b)=>+a-+b;
+  if(MP.lvl==='op') ops.forEach(op=>{ h+=row('lv1',esc(opLongTK[op]||op),sum(sel.filter(x=>x.op===op)),14); });
+  else if(MP.lvl==='gv') [...new Set(sel.map(x=>String(x.gv)))].sort(byNum).forEach(gv=>{ const l=sel.filter(x=>String(x.gv)===gv), o=[...new Set(l.map(x=>x.op))];
+      h+=row('lv1',esc(opGvLbl(gv))+` <span class="muted small" style="font-weight:500">· ${esc(o.join(' + '))}</span>`,sum(l),14); });
+  else ops.forEach(op=>{ const lo=sel.filter(x=>x.op===op); h+=row('lv1','<b>'+esc(opLongTK[op]||op)+'</b>',sum(lo),14);
+      [...new Set(lo.map(x=>String(x.gv)))].sort(byNum).forEach(gv=>{ const lg=lo.filter(x=>String(x.gv)===gv); h+=row('lv2',esc(opGvLbl(gv)),sum(lg),30);
+        lg.sort((a,b)=>+a.rn-+b.rn).forEach(r=>{ h+=row('lv3',esc(opRnLbl(r.rn)),sum([r]),50); }); }); });
+  if(!sel.length) h+='<tr><td colspan="12" class="muted">Nenhum RN com esses filtros.</td></tr>';
+  document.getElementById('mpTable').innerHTML=h+'</tbody>';
+}
+document.querySelectorAll('#mpLvl button').forEach(b=>b.onclick=()=>{MP.lvl=b.dataset.l;render();});
+document.getElementById('mpMeta').oninput=e=>{ MP.meta=Math.max(0,Math.round(+e.target.value||0)); mpSave(); renderMetaParcial(); };
+document.getElementById('mpPeso').onchange=e=>{ MP.peso=e.target.value; mpSave(); renderMetaParcial(); };
+document.getElementById('mpXls').onclick=async()=>{ if(!MP_LAST) return; const DU=TK_LAST.DU;
+  const L=MP_LAST.filter(x=>x.meta||x.tt).sort((a,b)=>['PM','LP','AB'].indexOf(a.op)-['PM','LP','AB'].indexOf(b.op)||+a.gv-+b.gv||+a.rn-+b.rn);
+  const mk=x=>({op:opLongTK[x.op]||x.op,gv:opGvLbl(x.gv),rn:opRnLbl(x.rn),meta:x.meta,val:x.val,pct:x.meta?x.val/x.meta:null,gap:x.gap,mn:DU.rest>0?Math.round(x.gap/DU.rest):null,pend:x.pend,opo:x.opo||0,mp:x.mp,hoje:x.hoje||0,falta:Math.max(0,x.mp-(x.hoje||0))});
+  const grp=(key,lab)=>{ const M=new Map(); L.forEach(x=>{ const k=key(x); let o=M.get(k); if(!o){o={...lab(x),meta:0,val:0,gap:0,pend:0,opo:0,mp:0,hoje:0};M.set(k,o);} for(const f of ['meta','val','gap','pend','opo','mp','hoje']) o[f]+=f==='opo'?(x.opo||0):(f==='hoje'?(x.hoje||0):x[f]); });
+    return [...M.values()].map(o=>({...o,pct:o.meta?o.val/o.meta:null,mn:DU.rest>0?Math.round(o.gap/DU.rest):null,falta:Math.max(0,o.mp-o.hoje)})); };
+  const num=[{k:'meta',h:'Meta mês',fmt:'#,##0'},{k:'val',h:'Validadas',fmt:'#,##0'},{k:'pct',h:'% mês',fmt:'0.0%'},{k:'gap',h:'Lacuna mês',fmt:'#,##0'},{k:'mn',h:'M.N',fmt:'#,##0'},{k:'pend',h:'Pendentes',fmt:'#,##0'},{k:'opo',h:'Oport. baixa',fmt:'#,##0'},{k:'mp',h:'Meta parcial hoje',fmt:'#,##0',b:true,style:()=>({fill:'FFFFF4CC'})},{k:'hoje',h:'Real hoje',fmt:'#,##0'},{k:'falta',h:'Falta hoje',fmt:'#,##0',style:v=>v>0?{color:'FFC62828',bold:true}:{color:'FF2E7D32'}}];
+  const nm=new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}).replace('/','-');
+  const sheets=[{name:'Por RN',cols:[{k:'op',h:'Operação',al:'left'},{k:'gv',h:'GV',al:'left'},{k:'rn',h:'RN',al:'left'},...num],rows:L.map(mk),total:true,freezeX:3},
+    {name:'Por GV',cols:[{k:'op',h:'Operação',al:'left'},{k:'gv',h:'GV',al:'left'},...num],rows:grp(x=>x.gv,x=>({op:opLongTK[x.op]||x.op,gv:opGvLbl(x.gv)})),total:true},
+    {name:'Por operação',cols:[{k:'op',h:'Operação',al:'left'},...num],rows:grp(x=>x.op,x=>({op:opLongTK[x.op]||x.op})),total:true}];
+  try{ await xlStyledWrite(sheets,`Meta parcial tarefas ${nm}.xlsx`); }catch(e){ const wb=XLSX.utils.book_new(); sheets.forEach(S=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(S.rows.map(r=>Object.fromEntries(S.cols.map(c=>[c.h,r[c.k]])))),S.name)); XLSX.writeFile(wb,`Meta parcial tarefas ${nm}.xlsx`); } };
 function renderMatinal(){
   const L=TK_LAST; if(!L){ document.getElementById('matTable').innerHTML=''; return; }
   const {ritmo,DU,tree}=L, n0=v=>v==null?'—':Math.round(v).toLocaleString('pt-BR'), n1=v=>v==null?'—':(Math.round(v)||0).toLocaleString('pt-BR'), pc=v=>v==null?'—':(v*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
@@ -3411,10 +3501,12 @@ function renderOpo(){
   if(OP.sub==='opo') OP.sub='main';   // oportunidades da rota ficam junto do acompanhamento
   document.getElementById('tkOpo').hidden=OP.sub!=='main';
   document.getElementById('tkMat').hidden=OP.sub!=='mat';
+  document.getElementById('tkMp').hidden=OP.sub!=='mp';
   document.getElementById('tkDes').hidden=OP.sub!=='des';
   document.getElementById('tkPq').hidden=OP.sub!=='pq';
   { const hd=document.querySelector('#tabTarefas > section.card'), sb=document.getElementById('tkSub'); if(hd) hd.hidden=OP.sub==='pq'; if(sb) sb.hidden=OP.sub==='pq'; } if(OP.sub==='pq') pqInit(); if(OP.sub==='des'){ desRender(); }
   if(OP.sub==='mat'){ renderMatinal(); }
+  if(OP.sub==='mp'){ renderMetaParcial(); }
   document.querySelectorAll('#tkSub button').forEach(b=>b.classList.toggle('on',b.dataset.s===OP.sub));
   if(OP.sub!=='main') return;
   const dia=OP.dia||opHojeCod();
