@@ -1986,7 +1986,7 @@ async function ssPrep(files){ const info=[], OPS_IN=new Set(); let H=null, all=n
     const h=rows[0]||[]; if(!h.some(x=>/Faturamento Market Place/i.test(String(x||'')))){ okJoin=false; continue; }
     const oc=h.findIndex(x=>/^Opera/i.test(String(x||''))); if(oc>=0){ for(let i=1;i<n;i++){ const v=rows[i]&&rows[i][oc]; if(v) OPS_IN.add(String(v)); } }
     if(!H){ H=h; all=[h]; } else if(h.join('|')!==H.join('|')){ okJoin=false; continue; }
-    for(let i=1;i<n;i++) all.push(rows[i]); }
+    for(let i=1;i<n;i++){ const c0=String((rows[i]||[])[0]??'').trim(); if(c0==='Total') continue; all.push(rows[i]); } }
   const faltam=['Para de Minas','LP','Abaete'].filter(k=>![...OPS_IN].some(o=>normS(o).includes(normS(k))));
   if(OPS_IN.size&&faltam.length&&!confirm(`Nos arquivos selecionados não há dados de: ${faltam.join(', ')}.\n\nSe você exportou por operação, cancele e selecione os 3 arquivos juntos. Importar só uma parte substitui o mês inteiro e as outras operações ficam zeradas.\n\nImportar mesmo assim?`)) return null;
   const cheios=info.filter(x=>x.cheio);
