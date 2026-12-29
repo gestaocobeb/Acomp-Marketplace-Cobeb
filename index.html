@@ -656,7 +656,7 @@ D-1 e M-1 são automáticos.">ⓘ</span>
     <div id="tkPq" hidden><section class="card"><div class="cardHead"><h2>Consulta PDV · o que o cliente já comprou de Marketplace no mês</h2></div>
       <div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap"><label class="f">Código do PDV<input id="pqPdv" inputmode="numeric" placeholder="ex.: 5075" style="width:140px"></label><label class="f">Setor (RN)<input id="pqSt" inputmode="numeric" placeholder="ex.: 231" style="width:110px" list="pqStL"></label><datalist id="pqStL"></datalist><button class="btn" id="pqGo">Buscar</button><span class="muted small" id="pqMsg"></span><span style="flex:1"></span><button class="btn small" id="pqHtml" title="Gera um arquivo HTML leve, para o vendedor abrir no celular e consultar qualquer PDV, com os dados importados hoje">📱 Gerar HTML para vendedores</button></div>
       <div id="pqOut" style="margin-top:14px"></div></section></div>
-    <div id="tkDes" hidden><div class="kpis" id="desKpis"></div><section class="card"><div class="cardHead"><h2 id="desTtl">Desafio</h2><span class="muted" id="desSub"></span></div><div class="tableWrap"><table id="desTbl"></table></div></section><section class="card"><h2>Incentivo por função</h2><div class="tableWrap"><table id="desFun"></table></div><p class="muted" style="font-size:12px;margin:8px 0 0">Prêmio da 2ª faixa substitui o da 1ª (dobra). Atualiza com o Self Service do mês e a lista de tarefas importados na aba Atualização. Metas: importe a planilha do desafio na Atualização.</p></section></div>
+    <div id="tkDes" hidden><div class="kpis" id="desKpis"></div><section class="card"><div class="cardHead"><h2 id="desTtl">Desafio</h2><span class="muted" id="desSub"></span></div><div class="row" style="align-items:center;gap:8px;margin:0 0 8px"><span class="muted small">Ver até:</span><div class="seg" id="desLvl"><button data-l="0">Cobeb</button><button data-l="1">Matriz / Filial</button><button data-l="2">GV</button><button data-l="3" class="on">RN</button></div><span class="muted small">· ou clique na linha para abrir/recolher</span></div><div class="tableWrap"><table id="desTbl"></table></div></section><section class="card"><h2>Incentivo por função</h2><div class="tableWrap"><table id="desFun"></table></div><p class="muted" style="font-size:12px;margin:8px 0 0">Prêmio da 2ª faixa substitui o da 1ª (dobra). Atualiza com o Self Service do mês e a lista de tarefas importados na aba Atualização. Metas: importe a planilha do desafio na Atualização.</p></section></div>
     <div id="tkMain">
     <div class="kpis" id="tkKpis"></div>
     <section class="card">
@@ -2319,6 +2319,16 @@ function desCalc(){ if(!DES||!TK.mes) return null; const re=new RegExp(normS(DES
   const rn=DES.rn.map(r=>{ const a=by.get(r.st)||{c:0,f:0}; const v=r.inc==='cob'?a.c:a.f, m1=r.inc==='cob'?r.c1:r.f1, m2=r.inc==='cob'?r.c2:r.f2; const fx=v>=m2&&m2>0?2:(v>=m1&&m1>0?1:0);
     return {...r,rc:a.c,rf:a.f,tc:a.c*k,tf:a.f*k,fx,pr:fx===2?r.p2:(fx===1?r.p1:0)}; });
   return {rn,DU,k,semSt,ym}; }
+// recolher/abrir linhas do incentivo
+const DES_CL=new Set();
+function desApplyCl(){ const T=document.getElementById('desTbl'); if(!T) return; const rows=[...T.querySelectorAll('tbody tr[data-k]')], P=new Map(rows.map(r=>[r.dataset.k,r.dataset.p||'']));
+  const hid=k=>{ let p=P.get(k); while(p){ if(DES_CL.has(p)) return true; p=P.get(p); } return false; };
+  rows.forEach(r=>{ r.hidden=hid(r.dataset.k); const c=r.querySelector('.caret'); if(c) c.textContent=DES_CL.has(r.dataset.k)?'▸':'▾'; });
+  const lv=document.querySelectorAll('#desLvl button'); lv.forEach(b=>b.classList.remove('on')); }
+function desSetLvl(n){ const T=document.getElementById('desTbl'); DES_CL.clear(); T.querySelectorAll('tbody tr[data-k]').forEach(r=>{ const l=+(r.className.match(/lv(\d)/)||[])[1]; if(l>=n&&r.classList.contains('tog')) DES_CL.add(r.dataset.k); }); desApplyCl();
+  document.querySelectorAll('#desLvl button').forEach(b=>b.classList.toggle('on',+b.dataset.l===n)); }
+document.addEventListener('click',e=>{ const b=e.target.closest('#desLvl button'); if(b){ desSetLvl(+b.dataset.l); return; }
+  const tr=e.target.closest('#desTbl tbody tr.tog'); if(tr){ const k=tr.dataset.k; DES_CL.has(k)?DES_CL.delete(k):DES_CL.add(k); desApplyCl(); } });
 function desRender(){ const el=document.getElementById('desTbl'), K=document.getElementById('desKpis'), FN=document.getElementById('desFun');
   const f0=v=>Math.round(v||0).toLocaleString('pt-BR'), fR=v=>'R$ '+f0(v), pc=v=>isFinite(v)?(v*100).toLocaleString('pt-BR',{maximumFractionDigits:0})+'%':'—';
   if(!DES){ K.innerHTML=''; FN.innerHTML=''; el.innerHTML='<tr><td class="muted" style="padding:14px">Sem metas do desafio. Na aba Atualização, importe a planilha do desafio (aba "Metas por RN").</td></tr>'; return; }
@@ -2344,18 +2354,19 @@ function desRender(){ const el=document.getElementById('desTbl'), K=document.get
   const opOf=r=>String(r.op||'').replace(/^Cobeb\s*-?\s*/i,'').trim()||'—';
   const agg=l=>({c1:sum(l,'c1'),c2:sum(l,'c2'),f1:sum(l,'f1'),f2:sum(l,'f2'),rc:sum(l,'rc'),rf:sum(l,'rf'),tc:sum(l,'tc'),tf:sum(l,'tf')});
   const corpPr=(DES.fun||[]).filter(f=>!/^(RN|GV)/i.test(f.n)).reduce((s,f)=>s+(f.q||0)*(corpFx===2?f.p2:(corpFx===1?f.p1:0)),0);
-  h+=row('<b>Cobeb Total</b> <span class="muted small" style="font-weight:500">· meta corporativa ('+pc(DES.g1)+' e '+pc(DES.g2)+' da 1ª faixa)</span>',{...agg(C.rn),c1:cg1,c2:cg2,fx:corpFx,pr:corpPr},0,'','cob');
+  const tg=(html,k,pk,kids)=>html.replace('<tr class="lv','<tr data-k="'+k+'"'+(pk?' data-p="'+pk+'"':'')+' class="'+(kids?'tog ':'')+'lv').replace(/(<td[^>]*>)/,'$1'+(kids?'<span class="caret">'+(DES_CL.has(k)?'▸':'▾')+'</span>':''));
+  h+=tg(row('<b>Cobeb Total</b> <span class="muted small" style="font-weight:500">· meta corporativa ('+pc(DES.g1)+' e '+pc(DES.g2)+' da 1ª faixa)</span>',{...agg(C.rn),c1:cg1,c2:cg2,fx:corpFx,pr:corpPr},0,'','cob'),'T','',1);
   // Matriz = salas 52, 53 e 54 · Filial = salas 22, 23 e 24
   const GRP=[['Matriz',['52','53','54']],['Filial',['22','23','24']]], gvOp=new Map(); gvs.forEach(g=>{ const k=GRP.find(([,l])=>l.includes(String(+g))); gvOp.set(g,k?k[0]:'Outras salas'); });
   const ops=[...GRP.map(x=>x[0]),'Outras salas'].filter(o=>gvs.some(g=>gvOp.get(g)===o));
   ops.forEach(o=>{ const gl=gvs.filter(g=>gvOp.get(g)===o).sort((a,b)=>+a-+b), lo=C.rn.filter(r=>gl.includes(r.gv));
-    h+=row('<b>Cobeb '+esc(o)+'</b> <span class="muted small" style="font-weight:500">· salas '+gl.join(', ')+'</span>',{...agg(lo),fx:null,pr:null},1,'','');
+    h+=tg(row('<b>Cobeb '+esc(o)+'</b> <span class="muted small" style="font-weight:500">· salas '+gl.join(', ')+'</span>',{...agg(lo),fx:null,pr:null},1,'',''),'O'+o,'T',1);
     gl.forEach(g=>{ const l=C.rn.filter(r=>r.gv===g), inc=l.filter(r=>r.inc==='fat').length>l.length/2?'fat':'cob';
       const a=agg(l); const v=inc==='cob'?a.rc:a.rf, m1=inc==='cob'?a.c1:a.f1, m2=inc==='cob'?a.c2:a.f2; a.fx=v>=m2?2:(v>=m1?1:0);
       const gp=(DES.fun.find(f=>/^GV/i.test(f.n))||{p1:250}).p1; a.pr=a.fx===2?gp*2:(a.fx===1?gp:0);
-      h+=row('GV '+g+(gvName(g)?' · '+esc(gvName(g)):''),a,2,'',inc);
-      l.slice().sort((x,y)=>+x.st-+y.st).forEach(r=>{ h+=row('Setor '+r.st+(rnName(r.st)?' · '+esc(rnName(r.st)):''),r,3,r.tipo,r.inc); }); }); });
-  el.innerHTML=h+'</tbody>';
+      h+=tg(row('GV '+g+(gvName(g)?' · '+esc(gvName(g)):''),a,2,'',inc),'G'+g,'O'+o,1);
+      l.slice().sort((x,y)=>+x.st-+y.st).forEach(r=>{ h+=tg(row('Setor '+r.st+(rnName(r.st)?' · '+esc(rnName(r.st)):''),r,3,r.tipo,r.inc),'R'+r.st,'G'+g,0); }); }); });
+  el.innerHTML=h+'</tbody>'; desApplyCl();
   FN.innerHTML='<thead><tr><th>Função</th><th class="n">Pessoas</th><th>Mede</th><th class="n">Situação</th><th class="n">Prêmio por pessoa</th><th class="n">Total</th></tr></thead><tbody>'+(DES.fun||[]).map(f=>{ let fx=null, nP=f.q, tot=0, sit='';
       if(/^RN/i.test(f.n)&&!/Rota\)|ASR\)/.test('')&&!/^RN (Rota|ASR)\b/i.test(f.n)){ const l=C.rn; tot=sum(l,'pr'); sit=`${l.filter(r=>r.fx).length} de ${l.length} na faixa`; }
       else if(/^RN Rota/i.test(f.n)){ const l=C.rn.filter(r=>r.tipo==='Rota'); tot=sum(l,'pr'); sit=`${l.filter(r=>r.fx).length} de ${l.length} na faixa`; }
