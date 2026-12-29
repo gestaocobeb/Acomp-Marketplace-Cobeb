@@ -1906,7 +1906,7 @@ function tkFiltTree(full){ const ft={}; for(const op of Object.keys(full)){ if(T
 let METAS_AT=null;
 const UP_LIST=[
   {g:'Vendas e metas'},
-  {id:'ss',n:'Relatório Self Service',d:'Venda do mês (Ambev + Marketplace). Atualiza Visão Geral, Faturamento, Reunião, Tarefas (validadas), Estoque e Pricing de uma vez.',at:()=>Math.max(SALES_SAVED||0,TK_SAVED.mes||0,(ES&&ES.upAt&&ES.upAt.venda)||0)||null,bt:[['⬆ Importar','ss']],daily:1},
+  {id:'ss',n:'Relatório Self Service',d:'Venda do mês (Ambev + Marketplace). Atualiza Visão Geral, Faturamento, Reunião, Tarefas (validadas), Estoque e Pricing de uma vez. Se exportou por operação, clique em Importar e selecione os 3 arquivos (PM, LP e AB) juntos: o painel junta tudo antes de importar.',at:()=>Math.max(SALES_SAVED||0,TK_SAVED.mes||0,(ES&&ES.upAt&&ES.upAt.venda)||0)||null,bt:[['⬆ Importar','ss']],daily:1},
   {id:'metas',n:'Metas',d:'Metas de faturamento e cadastro/metas de tarefas (pode mandar os arquivos juntos).',at:()=>Math.max(METAS_AT||0,TK_SAVED.cad||0)||null,bt:[['⬆ Importar','metas']]},
   {g:'Tarefas'},
   {id:'tasks',n:'Tarefas Bees Force',d:'Lista das tarefas disponíveis (validada ou não vem do Self Service).',at:()=>TK_SAVED.tasks||null,bt:[['⬆ Importar','tk']]},
@@ -1977,7 +1977,25 @@ document.getElementById('upCoraF').onchange=async e=>{ const f=e.target.files[0]
     render();
   }catch(err){ alert('Não foi possível ler o Cora: '+err.message); } };
 // um arquivo do Self Service alimenta faturamento, tarefas e estoque/pricing
-document.getElementById('upSS').onchange=async e=>{ const files=[...e.target.files]; e.target.value=''; if(!files.length) return;
+// Self Service: avisa quando o arquivo bateu no limite de linhas da exportação; vários arquivos do mesmo relatório (ex.: um por operação) viram um só antes de importar
+async function ssPrep(files){ const info=[], OPS_IN=new Set(); let H=null, all=null, okJoin=files.length>1;
+  for(const f of files){ if(/\.(csv|txt)$/i.test(f.name)){ okJoin=false; continue; }
+    const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}), sh=wb.Sheets[wb.SheetNames[0]], rows=XLSX.utils.sheet_to_json(sh,{header:1,raw:true,defval:null});
+    let n=rows.length; while(n>1&&(!rows[n-1]||rows[n-1].every(v=>v==null||v===''))) n--; const dataN=n-1, cheio=rows.length-1>=149990||dataN>=149990;
+    info.push({f,cheio,dataN});
+    const h=rows[0]||[]; if(!h.some(x=>/Faturamento Market Place/i.test(String(x||'')))){ okJoin=false; continue; }
+    const oc=h.findIndex(x=>/^Opera/i.test(String(x||''))); if(oc>=0){ for(let i=1;i<n;i++){ const v=rows[i]&&rows[i][oc]; if(v) OPS_IN.add(String(v)); } }
+    if(!H){ H=h; all=[h]; } else if(h.join('|')!==H.join('|')){ okJoin=false; continue; }
+    for(let i=1;i<n;i++) all.push(rows[i]); }
+  const faltam=['Para de Minas','LP','Abaete'].filter(k=>![...OPS_IN].some(o=>normS(o).includes(normS(k))));
+  if(OPS_IN.size&&faltam.length&&!confirm(`Nos arquivos selecionados não há dados de: ${faltam.join(', ')}.\n\nSe você exportou por operação, cancele e selecione os 3 arquivos juntos. Importar só uma parte substitui o mês inteiro e as outras operações ficam zeradas.\n\nImportar mesmo assim?`)) return null;
+  const cheios=info.filter(x=>x.cheio);
+  if(cheios.length) alert(`⚠ ${cheios.map(x=>x.f.name).join(', ')}: o arquivo chegou no limite de 150.000 linhas da exportação, então provavelmente FALTAM dados (operações ou dias cortados).\n\nExporte em partes (por exemplo, um arquivo por operação) e selecione todos juntos na importação, ou tire a coluna Dia para reduzir as linhas.`);
+  if(okJoin&&all){ const ws=XLSX.utils.aoa_to_sheet(all), wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Export');
+    const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'}); return [new File([buf],'Self Service ('+files.length+' arquivos).xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})]; }
+  return files; }
+document.getElementById('upSS').onchange=async e=>{ let files=[...e.target.files]; e.target.value=''; if(!files.length) return;
+  try{ const f2=await ssPrep(files); if(f2===null) return; files=f2; }catch(err){ console.warn('ssPrep',err); }
   const feed=async(id,pre)=>{ const inp=document.getElementById(id), dt=new DataTransfer(); files.forEach(f=>dt.items.add(f)); inp.files=dt.files; if(pre) pre(); try{ await inp.onchange({target:inp}); }catch(err){ console.error(id,err); } };
   await feed('file'); await feed('tkFile'); await feed('esFile',()=>{ ES_EXP='venda'; ES_CUYM=null; });
   render(); };
