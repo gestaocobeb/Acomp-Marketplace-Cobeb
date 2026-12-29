@@ -120,6 +120,10 @@ tbody tr.click{cursor:pointer}
 .st{font-size:12px;font-weight:600;white-space:nowrap}
 .st.ok{color:var(--up)} .st.at{color:var(--warn-text)} .st.bad{color:var(--down)}
 tr.lv0 td{font-weight:700;background:var(--bg)}
+#desTbl tr.lv0 td{background:#d4e2f4;font-weight:800;font-size:15px;border-top:2px solid #0b4e9c;border-bottom:2px solid #0b4e9c}
+#desTbl tr.lv1 td{background:#e6eef9;font-weight:700;border-top:1px solid #9db8e0}
+#desTbl tr.lv2 td{background:#f4f7fc;font-weight:600}
+#desTbl tr.lv0 td:first-child{border-left:4px solid #0b4e9c}#desTbl tr.lv1 td:first-child{border-left:4px solid #3f7cc9}#desTbl tr.lv2 td:first-child{border-left:4px solid #a9c3e8}
 tr.lv1 td{font-weight:600}
 tr.lv1 td:first-child{padding-left:14px}
 tr.lv2 td:first-child{padding-left:34px}
@@ -2355,7 +2359,7 @@ function desRender(){ const el=document.getElementById('desTbl'), K=document.get
   const agg=l=>({c1:sum(l,'c1'),c2:sum(l,'c2'),f1:sum(l,'f1'),f2:sum(l,'f2'),rc:sum(l,'rc'),rf:sum(l,'rf'),tc:sum(l,'tc'),tf:sum(l,'tf')});
   const corpPr=(DES.fun||[]).filter(f=>!/^(RN|GV)/i.test(f.n)).reduce((s,f)=>s+(f.q||0)*(corpFx===2?f.p2:(corpFx===1?f.p1:0)),0);
   const tg=(html,k,pk,kids)=>html.replace('<tr class="lv','<tr data-k="'+k+'"'+(pk?' data-p="'+pk+'"':'')+' class="'+(kids?'tog ':'')+'lv').replace(/(<td[^>]*>)/,'$1'+(kids?'<span class="caret">'+(DES_CL.has(k)?'▸':'▾')+'</span>':''));
-  h+=tg(row('<b>Cobeb Total</b> <span class="muted small" style="font-weight:500">· meta corporativa ('+pc(DES.g1)+' e '+pc(DES.g2)+' da 1ª faixa)</span>',{...agg(C.rn),c1:cg1,c2:cg2,fx:corpFx,pr:corpPr},0,'','cob'),'T','',1);
+  h+=tg(row('<b>Cobeb Total</b> <span class="muted small" style="font-weight:500;white-space:nowrap">· corporativa '+pc(DES.g1)+' / '+pc(DES.g2)+'</span>',{...agg(C.rn),c1:cg1,c2:cg2,fx:corpFx,pr:corpPr},0,'','cob'),'T','',1);
   // Matriz = salas 52, 53 e 54 · Filial = salas 22, 23 e 24
   const GRP=[['Matriz',['52','53','54']],['Filial',['22','23','24']]], gvOp=new Map(); gvs.forEach(g=>{ const k=GRP.find(([,l])=>l.includes(String(+g))); gvOp.set(g,k?k[0]:'Outras salas'); });
   const ops=[...GRP.map(x=>x[0]),'Outras salas'].filter(o=>gvs.some(g=>gvOp.get(g)===o));
