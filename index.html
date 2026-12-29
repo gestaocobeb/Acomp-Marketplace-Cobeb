@@ -699,12 +699,13 @@ D-1 e M-1 são automáticos.">ⓘ</span>
         <div class="row" style="margin-top:10px;align-items:flex-end;gap:12px;flex-wrap:wrap">
           <label class="f">Meta parcial de hoje (tarefas)<input id="mpMeta" type="number" min="0" step="1" style="width:120px"></label>
           <label class="f">Peso da lacuna do mês<select id="mpPeso" style="min-width:250px"><option value="0.6">60% lacuna · 40% oportunidade</option><option value="0.7">70% lacuna · 30% oportunidade</option><option value="0.8">80% lacuna · 20% oportunidade</option><option value="0.9">90% lacuna · 10% oportunidade</option></select></label>
+          <label class="f" title="Setores dos RNs que já estão entregando hoje: ficam com o que já fizeram hoje + 50% a mais de peso no restante">Meta reforçada (setores)<input id="mpBoost" placeholder="ex.: 244, 537" style="width:150px"></label>
           <span style="flex:1"></span><button class="btn small" id="mpXls">⬇ Excel do desdobramento</button>
         </div>
         <div class="row" id="mpFilters" style="margin-top:10px;align-items:flex-end"></div>
         <div class="kpis" id="mpKpis" style="margin-top:12px"></div>
         <div class="tableWrap" style="margin-top:12px"><table id="mpTable" class="matTbl"></table></div>
-        <p class="muted" style="font-size:12px;margin:8px 0 0">Como a meta parcial é dividida: uma parte vai pela <b>lacuna do mês</b> de cada RN (meta − validadas; quem já bateu fica com zero nessa parte) e a outra pelas <b>oportunidades</b> (tarefas ainda pendentes + oportunidades baixas na rota de hoje), assim quem já bateu também recebe meta. Nenhum RN recebe mais do que as tarefas que ainda tem pendentes; a sobra vai para os outros. Operação e GV = soma dos RNs. "Real hoje" = tarefas fechadas hoje pelos pedidos da Cora.</p>
+        <p class="muted" style="font-size:12px;margin:8px 0 0"><b>Meta parcial</b> = validadas até agora + desafio de hoje do RN. O desafio do dia é dividido pela lacuna da meta do mês (quem já bateu fica com zero nessa parte) e pelas oportunidades (pendentes + oportunidades baixas da rota de hoje), sem passar das pendentes de cada RN. <b>Meta reforçada (⬆)</b>: o RN fica com o que já entregou hoje + peso 50% maior no restante. <b>Real</b> = validadas + fechadas hoje na Cora. <b>Lacuna</b> = meta parcial − real.</p>
       </section>
     </div>
     <div id="tkMat" hidden>
@@ -3098,14 +3099,14 @@ function matPrevRender(fl){
 let MAT_PREV=null;
 /* ---------- Meta parcial do dia: desdobra N tarefas por RN pela lacuna do mês + oportunidades ---------- */
 const MP={lvl:'rn',f:{}}; let MP_LAST=null;
-try{ const sv=JSON.parse(localStorage.getItem('mpCfg')||'{}'); MP.meta=sv.meta!=null?+sv.meta:372; MP.peso=sv.peso||'0.7'; }catch(e){ MP.meta=372; MP.peso='0.7'; }
-const mpSave=()=>{ try{ localStorage.setItem('mpCfg',JSON.stringify({meta:MP.meta,peso:MP.peso})); }catch(e){} };
-function mpAlloc(leaves,T,w){
-  leaves.forEach(x=>{ x.gap=Math.max(0,(x.meta||0)-x.val); x.pend=Math.max(0,x.tt-x.val-(x.hoje||0)); x.opp=x.pend+(x.opo||0); x.cap=x.pend+(x.hoje||0); x.mp=0; });
-  let rest=T, act=leaves.filter(x=>x.cap>0);
+try{ const sv=JSON.parse(localStorage.getItem('mpCfg')||'{}'); MP.meta=sv.meta!=null?+sv.meta:372; MP.peso=sv.peso||'0.7'; MP.boost=sv.boost!=null?sv.boost:'244, 537'; }catch(e){ MP.meta=372; MP.peso='0.7'; MP.boost='244, 537'; }
+const mpSave=()=>{ try{ localStorage.setItem('mpCfg',JSON.stringify({meta:MP.meta,peso:MP.peso,boost:MP.boost})); }catch(e){} };
+function mpAlloc(leaves,T,w,boost){ const B=boost||new Set();
+  leaves.forEach(x=>{ x.gap=Math.max(0,(x.meta||0)-x.val); x.pend=Math.max(0,x.tt-x.val-(x.hoje||0)); x.opp=x.pend+(x.opo||0); x.cap=x.pend+(x.hoje||0); x.bst=B.has(String(+x.rn)); x.mp=x.bst?Math.min(x.cap,x.hoje||0):0; x.wm=x.bst?1.5:1; });
+  let rest=Math.max(0,T-leaves.reduce((s,x)=>s+x.mp,0)), act=leaves.filter(x=>x.cap>x.mp);
   for(let it=0; it<20&&rest>1e-9&&act.length; it++){
-    const G=act.reduce((s,x)=>s+x.gap,0), O=act.reduce((s,x)=>s+x.opp,0); const wg=G>0?w:0, wo=O>0?1-wg:0, tw=wg+wo; if(!tw) break;
-    let over=0; act.forEach(x=>{ const sh=((wg?wg*x.gap/G:0)+(wo?wo*x.opp/O:0))/tw; x.mp+=rest*sh; if(x.mp>x.cap){ over+=x.mp-x.cap; x.mp=x.cap; } });
+    const G=act.reduce((s,x)=>s+x.gap*x.wm,0), O=act.reduce((s,x)=>s+x.opp*x.wm,0); const wg=G>0?w:0, wo=O>0?1-wg:0, tw=wg+wo; if(!tw) break;
+    let over=0; act.forEach(x=>{ const sh=((wg?wg*x.gap*x.wm/G:0)+(wo?wo*x.opp*x.wm/O:0))/tw; x.mp+=rest*sh; if(x.mp>x.cap){ over+=x.mp-x.cap; x.mp=x.cap; } });
     rest=over; act=act.filter(x=>x.mp<x.cap-1e-9); }
   // arredonda sem perder o total (maiores restos)
   const tot=Math.min(T,leaves.reduce((s,x)=>s+x.cap,0)); leaves.forEach(x=>{ x.mpF=x.mp; x.mp=Math.floor(x.mp+1e-9); });
@@ -3118,7 +3119,8 @@ function renderMetaParcial(){
   const mi=document.getElementById('mpMeta'), ps=document.getElementById('mpPeso'); if(document.activeElement!==mi) mi.value=MP.meta; ps.value=MP.peso;
   document.querySelectorAll('#mpLvl button').forEach(b=>b.classList.toggle('on',b.dataset.l===MP.lvl));
   const leaves=[]; for(const op of Object.keys(tree)) for(const gv of Object.keys(tree[op])) for(const r of tree[op][gv]) leaves.push({op,gv,...r});
-  mpAlloc(leaves,+MP.meta||0,+MP.peso); MP_LAST=leaves;
+  mpAlloc(leaves,+MP.meta||0,+MP.peso,new Set(String(MP.boost||'').split(/[^0-9]+/).filter(Boolean).map(v=>String(+v)))); MP_LAST=leaves;
+  const bi=document.getElementById('mpBoost'); if(document.activeElement!==bi) bi.value=MP.boost||'';
   const pass=(x,skip)=>['op','gv','rn'].every(d=>d===skip||!MP.f[d]||!MP.f[d].size||MP.f[d].has(String(x[d])));
   const box=document.getElementById('mpFilters'); box.innerHTML='';
   [['op','Operação'],['gv','GV'],['rn','RN']].forEach(([d,l])=>{
@@ -3128,22 +3130,21 @@ function renderMetaParcial(){
     box.appendChild(msel(l,vals.map((v,i)=>[i,lbl(v)]),sel,set=>{MP.f[d]=set?new Set([...set].map(i=>vals[i])):null;render();},{allowAll:true})); });
   if(Object.values(MP.f).some(v=>v&&v.size)){ const bt=document.createElement('button'); bt.className='btn ghost small'; bt.textContent='Limpar filtros'; bt.onclick=()=>{MP.f={};render();}; box.appendChild(bt); }
   const sel=leaves.filter(x=>pass(x));
-  const sum=list=>{ const o={meta:0,val:0,gap:0,opo:0,pend:0,mp:0,hoje:0}; list.forEach(x=>{ for(const k in o) o[k]+=(x[k]||0); }); o.pct=o.meta?o.val/o.meta:null; o.mn=DU.rest>0?Math.max(0,o.meta-o.val)/DU.rest:null; o.falta=Math.max(0,o.mp-o.hoje); o.ati=o.mp?o.hoje/o.mp:null; return o; };
+  const sum=list=>{ const o={val:0,mp:0,hoje:0}; list.forEach(x=>{ o.val+=x.val; o.mp+=x.mp; o.hoje+=(x.hoje||0); }); o.mpar=o.val+o.mp; o.real=o.val+o.hoje; o.pct=o.mpar?o.real/o.mpar:null; o.lac=Math.max(0,o.mpar-o.real); o.ati=o.mp?o.hoje/o.mp:null; return o; };
   const T=sum(sel), hoje=new Date(), dia=DIA_ORD[(hoje.getDay()+6)%7];
   const fl=['gv','rn','op'].filter(d=>MP.f[d]&&MP.f[d].size).map(d=>[...MP.f[d]].map(v=>d==='gv'?opGvLbl(v):(d==='rn'?opRnLbl(v):(opLongTK[v]||v))).join(', '));
   document.getElementById('mpTitle').textContent=`🎯 Meta parcial · Tarefas Marketplace · ${dia} ${hoje.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}`+(fl.length?' · '+fl.join(' · '):'');
   const wp=Math.round(+MP.peso*100);
-  document.getElementById('mpSub').textContent=`Desafio de ${n0(+MP.meta)} tarefas hoje, dividido ${wp}% pela lacuna do mês e ${100-wp}% pelas oportunidades · ${DU.pas} de ${DU.tot} dias úteis · M.N = média necessária por dia para bater a meta do mês (${DU.rest} dias restantes)`;
+  document.getElementById('mpSub').textContent=`Nova meta do dia: validadas até agora + ${n0(+MP.meta)} tarefas hoje, desdobradas pela lacuna do mês (${Math.round(+MP.peso*100)}%) e pelas oportunidades (${100-Math.round(+MP.peso*100)}%)`;
   const capTot=leaves.reduce((s,x)=>s+x.cap,0);
   document.getElementById('mpKpis').innerHTML=`
-    <div class="kpi"><div class="l">Meta parcial hoje</div><div class="v">${n0(T.mp)}</div><div class="s">tarefas${capTot<+MP.meta?' · só há '+n0(capTot)+' pendentes':''}</div></div>
-    <div class="kpi"><div class="l">Real hoje</div><div class="v ${T.ati>=1?'up':''}">${n0(T.hoje)}</div><div class="s">${pc(T.ati)} da meta parcial</div></div>
-    <div class="kpi"><div class="l">Falta hoje</div><div class="v down">${n0(T.falta)}</div><div class="s">tarefas</div></div>
-    <div class="kpi"><div class="l">Lacuna do mês</div><div class="v">${n0(T.gap)}</div><div class="s">meta − validadas · ${pc(T.pct)} da meta</div></div>
-    <div class="kpi"><div class="l">M.N</div><div class="v">${n0(T.mn)}</div><div class="s">média necessária por dia</div></div>`;
-  const row=(cls,name,o,pad)=>`<tr class="${cls}"><td style="padding-left:${pad}px">${name}</td><td>${o.meta?n0(o.meta):'—'}</td><td>${n0(o.val)}</td><td class="${o.pct==null?'':(o.pct>=1?'up':'down')}">${pc(o.pct)}</td><td>${o.gap?n0(o.gap):'<span class="up">bateu</span>'}</td><td>${n0(o.mn)}</td><td>${n0(o.pend)}</td><td>${n0(o.opo)}</td><td class="pd pd1"><b>${n0(o.mp)}</b></td><td class="pd">${n0(o.hoje)}</td><td class="pd ${o.falta?'down':'up'}">${n0(o.falta)}</td><td class="pd ${o.ati==null?'':(o.ati>=1?'up':'down')}">${pc(o.ati)}</td></tr>`;
+    <div class="kpi"><div class="l">Meta parcial</div><div class="v">${n0(T.mpar)}</div><div class="s">validadas + ${n0(T.mp)} hoje${capTot<+MP.meta?' · só há '+n0(capTot)+' pendentes':''}</div></div>
+    <div class="kpi"><div class="l">Real</div><div class="v ${T.pct>=1?'up':''}">${n0(T.real)}</div><div class="s">${pc(T.pct)} da meta parcial</div></div>
+    <div class="kpi"><div class="l">Lacuna</div><div class="v ${T.lac?'down':'up'}">${n0(T.lac)}</div><div class="s">tarefas para bater a meta parcial</div></div>
+    <div class="kpi"><div class="l">Real hoje</div><div class="v">${n0(T.hoje)}</div><div class="s">${pc(T.ati)} do desafio de hoje</div></div>`;
+  const row=(cls,name,o,pad)=>`<tr class="${cls}"><td style="padding-left:${pad}px">${name}</td><td class="pd pd1"><b>${n0(o.mpar)}</b></td><td class="pd">${n0(o.real)}</td><td class="pd ${o.pct==null?'':(o.pct>=1?'up':'down')}">${pc(o.pct)}</td><td class="pd ${o.lac?'down':'up'}"><b>${o.lac?n0(o.lac):'✓'}</b></td><td>${n0(o.mp)}</td><td>${n0(o.hoje)}</td></tr>`;
   const first=MP.lvl==='op'?'Operação':(MP.lvl==='gv'?'GV':'Operação / GV / RN');
-  let h='<colgroup><col style="width:25%">'+'<col style="width:6.8%">'.repeat(11)+'</colgroup><thead><tr class="grpHead"><th></th><th colspan="7" class="gAc">Mês</th><th colspan="4" class="gPd">🎯 Meta parcial de hoje</th></tr><tr><th>'+first+'</th><th>Meta mês</th><th>Validadas</th><th>%</th><th>Lacuna</th><th>M.N</th><th>Pendentes</th><th>Oport. baixa</th><th class="pd pd1">Meta parcial</th><th class="pd">Real hoje</th><th class="pd">Falta</th><th class="pd">% hoje</th></tr></thead><tbody>';
+  let h='<colgroup><col style="width:34%">'+'<col style="width:11%">'.repeat(6)+'</colgroup><thead><tr class="grpHead"><th></th><th colspan="4" class="gPd">🎯 Meta parcial</th><th colspan="2" class="gAc">Hoje</th></tr><tr><th>'+first+'</th><th class="pd pd1">Meta parcial</th><th class="pd">Real</th><th class="pd">%</th><th class="pd">Lacuna</th><th>Desafio hoje</th><th>Real hoje</th></tr></thead><tbody>';
   if(sel.length) h+=row('lv0','<b>'+(fl.length?'Total selecionado':'Cobeb Total')+'</b>',T,12);
   const ops=['PM','LP','AB',...Object.keys(tree).filter(o=>!['PM','LP','AB'].includes(o))].filter(o=>sel.some(x=>x.op===o)), byNum=(a,b)=>+a-+b;
   if(MP.lvl==='op') ops.forEach(op=>{ h+=row('lv1',esc(opLongTK[op]||op),sum(sel.filter(x=>x.op===op)),14); });
@@ -3151,19 +3152,21 @@ function renderMetaParcial(){
       h+=row('lv1',esc(opGvLbl(gv))+` <span class="muted small" style="font-weight:500">· ${esc(o.join(' + '))}</span>`,sum(l),14); });
   else ops.forEach(op=>{ const lo=sel.filter(x=>x.op===op); h+=row('lv1','<b>'+esc(opLongTK[op]||op)+'</b>',sum(lo),14);
       [...new Set(lo.map(x=>String(x.gv)))].sort(byNum).forEach(gv=>{ const lg=lo.filter(x=>String(x.gv)===gv); h+=row('lv2',esc(opGvLbl(gv)),sum(lg),30);
-        lg.sort((a,b)=>+a.rn-+b.rn).forEach(r=>{ h+=row('lv3',esc(opRnLbl(r.rn)),sum([r]),50); }); }); });
-  if(!sel.length) h+='<tr><td colspan="12" class="muted">Nenhum RN com esses filtros.</td></tr>';
+        lg.sort((a,b)=>+a.rn-+b.rn).forEach(r=>{ h+=row('lv3',esc(opRnLbl(r.rn))+(r.bst?' <span title="Meta reforçada">⬆</span>':''),sum([r]),50); }); }); });
+  if(!sel.length) h+='<tr><td colspan="7" class="muted">Nenhum RN com esses filtros.</td></tr>';
   document.getElementById('mpTable').innerHTML=h+'</tbody>';
 }
 document.querySelectorAll('#mpLvl button').forEach(b=>b.onclick=()=>{MP.lvl=b.dataset.l;render();});
 document.getElementById('mpMeta').oninput=e=>{ MP.meta=Math.max(0,Math.round(+e.target.value||0)); mpSave(); renderMetaParcial(); };
+document.getElementById('mpBoost').onchange=e=>{ MP.boost=e.target.value; mpSave(); renderMetaParcial(); };
 document.getElementById('mpPeso').onchange=e=>{ MP.peso=e.target.value; mpSave(); renderMetaParcial(); };
 document.getElementById('mpXls').onclick=async()=>{ if(!MP_LAST) return; const DU=TK_LAST.DU;
   const L=MP_LAST.filter(x=>x.meta||x.tt).sort((a,b)=>['PM','LP','AB'].indexOf(a.op)-['PM','LP','AB'].indexOf(b.op)||+a.gv-+b.gv||+a.rn-+b.rn);
-  const mk=x=>({op:opLongTK[x.op]||x.op,gv:opGvLbl(x.gv),rn:opRnLbl(x.rn),meta:x.meta,val:x.val,pct:x.meta?x.val/x.meta:null,gap:x.gap,mn:DU.rest>0?Math.round(x.gap/DU.rest):null,pend:x.pend,opo:x.opo||0,mp:x.mp,hoje:x.hoje||0,falta:Math.max(0,x.mp-(x.hoje||0))});
-  const grp=(key,lab)=>{ const M=new Map(); L.forEach(x=>{ const k=key(x); let o=M.get(k); if(!o){o={...lab(x),meta:0,val:0,gap:0,pend:0,opo:0,mp:0,hoje:0};M.set(k,o);} for(const f of ['meta','val','gap','pend','opo','mp','hoje']) o[f]+=f==='opo'?(x.opo||0):(f==='hoje'?(x.hoje||0):x[f]); });
-    return [...M.values()].map(o=>({...o,pct:o.meta?o.val/o.meta:null,mn:DU.rest>0?Math.round(o.gap/DU.rest):null,falta:Math.max(0,o.mp-o.hoje)})); };
-  const num=[{k:'meta',h:'Meta mês',fmt:'#,##0'},{k:'val',h:'Validadas',fmt:'#,##0'},{k:'pct',h:'% mês',fmt:'0.0%'},{k:'gap',h:'Lacuna mês',fmt:'#,##0'},{k:'mn',h:'M.N',fmt:'#,##0'},{k:'pend',h:'Pendentes',fmt:'#,##0'},{k:'opo',h:'Oport. baixa',fmt:'#,##0'},{k:'mp',h:'Meta parcial hoje',fmt:'#,##0',b:true,style:()=>({fill:'FFFFF4CC'})},{k:'hoje',h:'Real hoje',fmt:'#,##0'},{k:'falta',h:'Falta hoje',fmt:'#,##0',style:v=>v>0?{color:'FFC62828',bold:true}:{color:'FF2E7D32'}}];
+  const fin=o=>({...o,mpar:o.val+o.mp,real:o.val+o.hoje,pct:(o.val+o.mp)?(o.val+o.hoje)/(o.val+o.mp):null,lac:Math.max(0,o.mp-o.hoje)});
+  const mk=x=>fin({op:opLongTK[x.op]||x.op,gv:opGvLbl(x.gv),rn:opRnLbl(x.rn)+(x.bst?' (reforçada)':''),val:x.val,mp:x.mp,hoje:x.hoje||0});
+  const grp=(key,lab)=>{ const M=new Map(); L.forEach(x=>{ const k=key(x); let o=M.get(k); if(!o){o={...lab(x),val:0,mp:0,hoje:0};M.set(k,o);} o.val+=x.val; o.mp+=x.mp; o.hoje+=(x.hoje||0); });
+    return [...M.values()].map(fin); };
+  const num=[{k:'mpar',h:'Meta parcial',fmt:'#,##0',b:true,style:()=>({fill:'FFFFF4CC'})},{k:'real',h:'Real',fmt:'#,##0'},{k:'pct',h:'%',fmt:'0.0%'},{k:'lac',h:'Lacuna',fmt:'#,##0',style:v=>v>0?{color:'FFC62828',bold:true}:{color:'FF2E7D32'}},{k:'mp',h:'Desafio hoje',fmt:'#,##0'},{k:'hoje',h:'Real hoje',fmt:'#,##0'}];
   const nm=new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}).replace('/','-');
   const sheets=[{name:'Por RN',cols:[{k:'op',h:'Operação',al:'left'},{k:'gv',h:'GV',al:'left'},{k:'rn',h:'RN',al:'left'},...num],rows:L.map(mk),total:true,freezeX:3},
     {name:'Por GV',cols:[{k:'op',h:'Operação',al:'left'},{k:'gv',h:'GV',al:'left'},...num],rows:grp(x=>x.gv,x=>({op:opLongTK[x.op]||x.op,gv:opGvLbl(x.gv)})),total:true},
