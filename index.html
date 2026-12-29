@@ -3115,9 +3115,14 @@ function mpAlloc(leaves,T,w,fix){ const B=fix||new Map();
   // lacuna fixa: meta do RN = real de hoje + lacuna definida; a diferença sai (ou volta) das maiores lacunas dos outros
   const lac=x=>x.mp-(x.hoje||0), dec=(L,n)=>{ for(let g=0; n>0&&g<1e5; g++){ let m=null; for(const x of L) if(lac(x)>0&&(!m||lac(x)>lac(m))) m=x; if(!m) break; m.mp--; n--; } return n; },
     inc=(L,n)=>{ for(let g=0; n>0&&g<1e5; g++){ let m=null; for(const x of L) if(x.mp<x.cap&&(!m||x.gap-x.mp>m.gap-m.mp)) m=x; if(!m) break; m.mp++; n--; } return n; };
+  // GV com lacuna fixa: cada RN fica com o real de hoje + uma parte da lacuna, dividida pelo mesmo critério (lacuna do mês e oportunidades)
+  const split=(L,n)=>{ L.forEach(x=>x.sh=0); let rest=n, act=L.filter(x=>x.pend>0);
+    for(let it=0; it<20&&rest>1e-9&&act.length; it++){ const G=act.reduce((s,x)=>s+x.gap,0), O=act.reduce((s,x)=>s+x.opp,0), wg=G>0?w:0, wo=O>0?1-wg:0, tw=wg+wo; if(!tw) break;
+      let over=0; act.forEach(x=>{ x.sh+=rest*((wg?wg*x.gap/G:0)+(wo?wo*x.opp/O:0))/tw; if(x.sh>x.pend){ over+=x.sh-x.pend; x.sh=x.pend; } }); rest=over; act=act.filter(x=>x.sh<x.pend-1e-9); }
+    const tot=Math.min(n,L.reduce((s,x)=>s+x.pend,0)); L.forEach(x=>{ x.shF=x.sh; x.sh=Math.floor(x.sh+1e-9); }); let f=Math.round(tot)-L.reduce((s,x)=>s+x.sh,0);
+    L.filter(x=>x.sh<x.pend).sort((a,b)=>(b.shF-b.sh)-(a.shF-a.sh)||b.gap-a.gap).forEach(x=>{ if(f>0){ x.sh++; f--; } }); };
   let D=0; for(const [gv,Lf] of B){ const g=leaves.filter(x=>String(+x.gv)===gv); if(!g.length) continue;
-    const S=g.reduce((a,x)=>a+x.mp,0), cap=g.reduce((a,x)=>a+x.cap,0), H=g.reduce((a,x)=>a+(x.hoje||0),0), t=Math.min(cap,H+Lf), d=t-S;
-    const left=d>0?inc(g,d):dec(g,-d); D+=d>0?d-left:-(-d-left); }
+    const S=g.reduce((a,x)=>a+x.mp,0); split(g,Lf); g.forEach(x=>{ x.mp=(x.hoje||0)+x.sh; }); D+=g.reduce((a,x)=>a+x.mp,0)-S; }
   const oth=leaves.filter(x=>!x.bst);
   for(let g=0; D>0&&g<1e5; g++){ let m=null; for(const x of oth) if(lac(x)>0&&(!m||lac(x)>lac(m))) m=x; if(!m) break; m.mp--; D--; }
   for(let g=0; D<0&&g<1e5; g++){ let m=null; for(const x of oth) if(x.mp<x.cap&&(!m||x.gap-x.mp>m.gap-m.mp)) m=x; if(!m) break; m.mp++; D++; }
