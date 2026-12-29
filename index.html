@@ -2185,7 +2185,8 @@ const FIL_UNB_OP={PM:'772003',LP:'1883003',AB:'984507'};
 const upN=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
 const opShortTK=n=>{const x=normS(n);return x.includes('abaete')?'AB':(/\blp\b/.test(x)?'LP':(x.includes('para de minas')?'PM':String(n)));};
 const opLongTK={PM:'Cobeb Para de Minas',LP:'Cobeb LP',AB:'Cobeb - Abaete'};
-function gvName(gv){ const n=TK.cad&&TK.cad.gv.get(String(gv)); return n||''; }
+const GV_NOME_FIX={'23':'Leandro'};   // nome que vale no painel, mesmo que o cadastro traga outro
+function gvName(gv){ const k=String(+gv); if(GV_NOME_FIX[k]) return GV_NOME_FIX[k]; const n=TK.cad&&TK.cad.gv.get(String(gv)); return n||''; }
 function rnName(rn){ const r=TK.cad&&TK.cad.rn.get(String(rn)); return r?r.nome:''; }
 function xlDay(v){ if(v==null||v==='') return null; if(typeof v==='number'){ const d=new Date(Math.round((v-25569)*864e5)); return {y:d.getUTCFullYear(),m:d.getUTCMonth()+1,d:d.getUTCDate()}; }
   const s=String(v); let m=s.match(/(\d{4})-(\d{2})-(\d{2})/); if(m) return {y:+m[1],m:+m[2],d:+m[3]}; m=s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); if(m) return {y:+m[3],m:+m[2],d:+m[1]}; return null; }
