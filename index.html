@@ -704,6 +704,7 @@ D-1 e M-1 são automáticos.">ⓘ</span>
           <label class="f">Meta parcial de hoje (tarefas)<input id="mpMeta" type="number" min="0" step="1" style="width:120px"></label>
           <label class="f">Peso da lacuna do mês<select id="mpPeso" style="min-width:250px"><option value="0.6">60% lacuna · 40% oportunidade</option><option value="0.7">70% lacuna · 30% oportunidade</option><option value="0.8">80% lacuna · 20% oportunidade</option><option value="0.9">90% lacuna · 10% oportunidade</option></select></label>
           <label class="f" title="GV (2 dígitos) ou setor do RN (3 dígitos) = lacuna de hoje. Ex.: 54=20, 543=8 → o GV 54 fica com 20, o RN 543 com 8 e os outros 12 vão para os demais RNs da sala. O GV fica com meta = real de hoje + essa lacuna, dividida entre os RNs dele; a diferença sai (ou volta) das maiores lacunas dos outros GVs">Lacuna fixa hoje (GV ou setor = tarefas)<input id="mpBoost" placeholder="ex.: 54=20, 23=15, 543=8" style="width:220px"></label>
+          <label class="f" title="Peso de cada GV no total do dia, em %. Vazio = divide pela lacuna e oportunidades de cada RN. Ex.: 22=20.4; 23=10; 52=27.3">Peso por GV (%)<input id="mpPgv" style="width:300px" placeholder="ex.: 22=20.4; 23=10; 52=27.3"></label>
           <span style="flex:1"></span><span class="muted small" id="mpFixInfo"></span><button class="btn ghost small" id="mpRefaz" title="Recalcula o desdobramento com os números de agora e fixa de novo">↻ Refazer desdobramento</button><button class="btn small" id="mpXls">⬇ Excel do desdobramento</button>
         </div>
         <div class="row" id="mpFilters" style="margin-top:10px;align-items:flex-end"></div>
@@ -3143,9 +3144,9 @@ function matPrevRender(fl){
 let MAT_PREV=null;
 /* ---------- Meta parcial do dia: desdobra N tarefas por RN pela lacuna do mês + oportunidades ---------- */
 const MP={lvl:'rn',f:{}}; let MP_LAST=null;
-try{ const sv=JSON.parse(localStorage.getItem('mpCfg')||'{}'); MP.meta=sv.meta!=null?+sv.meta:372; MP.peso=sv.peso||'0.7'; MP.boost=sv.boostGv2!=null?sv.boostGv2:'54=20, 23=15, 543=8'; }catch(e){ MP.meta=372; MP.peso='0.7'; MP.boost='54=20, 23=15, 543=8'; }
-const mpSave=()=>{ try{ localStorage.setItem('mpCfg',JSON.stringify({meta:MP.meta,peso:MP.peso,boostGv2:MP.boost})); }catch(e){} };
-function mpAlloc(leaves,T,w,fix){ const B=fix||new Map();
+try{ const sv=JSON.parse(localStorage.getItem('mpCfg')||'{}'); MP.meta=sv.meta!=null?+sv.meta:372; MP.peso=sv.peso||'0.7'; MP.boost=sv.boost3!=null?sv.boost3:''; MP.pgv=sv.pgv!=null?sv.pgv:'22=20.4; 23=10; 24=18.9; 52=27.3; 53=15.4; 54=8'; }catch(e){ MP.meta=372; MP.peso='0.7'; MP.boost=''; MP.pgv='22=20.4; 23=10; 24=18.9; 52=27.3; 53=15.4; 54=8'; }
+const mpSave=()=>{ try{ localStorage.setItem('mpCfg',JSON.stringify({meta:MP.meta,peso:MP.peso,boost3:MP.boost,pgv:MP.pgv})); }catch(e){} };
+function mpAlloc(leaves,T,w,fix,gw){ const B=fix||new Map();
   leaves.forEach(x=>{ x.gap=Math.max(0,(x.meta||0)-x.val); x.pend=Math.max(0,x.tt-x.val-(x.hoje||0)); x.opp=x.pend+(x.opo||0); x.cap=x.pend+(x.hoje||0); x.bst=B.has(String(+x.gv)); x.mp=0; x.wm=1; });
   let rest=Math.max(0,T-leaves.reduce((s,x)=>s+x.mp,0)), act=leaves.filter(x=>x.cap>x.mp);
   for(let it=0; it<20&&rest>1e-9&&act.length; it++){
@@ -3168,6 +3169,13 @@ function mpAlloc(leaves,T,w,fix){ const B=fix||new Map();
   // códigos com 3 dígitos ou mais = RN (setor) com lacuna fixa; o resto da lacuna do GV vai para os outros RNs da sala
   const RF=new Map([...B].filter(([k])=>k.length>=3)), GF=[...B].filter(([k])=>k.length<3);
   leaves.forEach(x=>{ x.rf=RF.has(String(+x.rn)); if(x.rf) x.bst=true; });
+  // peso por GV: o total do dia é dividido entre os GVs pelos pesos informados e, dentro de cada GV, entre os RNs (lacuna do mês + oportunidades)
+  if(gw&&gw.size){ const G=[...new Set(leaves.map(x=>String(+x.gv)))], Wt=G.reduce((a,g)=>a+(gw.get(g)||0),0);
+    if(Wt>0){ const tg=G.map(g=>({g,v:T*(gw.get(g)||0)/Wt})); tg.forEach(o=>o.f=Math.floor(o.v+1e-9)); let r=Math.round(T)-tg.reduce((a,o)=>a+o.f,0);
+      tg.slice().sort((a,b)=>(b.v-b.f)-(a.v-a.f)).forEach(o=>{ if(r>0){ o.f++; r--; } });
+      tg.forEach(({g,f})=>{ const L=leaves.filter(x=>String(+x.gv)===g), fx=L.filter(x=>x.rf), ot=L.filter(x=>!x.rf); let used=0;
+        fx.forEach(x=>{ const l=Math.min(x.cap,RF.get(String(+x.rn))); x.mp=l; used+=l; }); split(ot,Math.max(0,f-used)); ot.forEach(x=>{ x.mp=x.sh; }); });
+      return leaves; } }
   let D=0; for(const [gv,Lf] of GF){ const g=leaves.filter(x=>String(+x.gv)===gv); if(!g.length) continue;
     const S=g.reduce((a,x)=>a+x.mp,0), fx=g.filter(x=>x.rf), ot=g.filter(x=>!x.rf); let used=0;
     fx.forEach(x=>{ const l=Math.min(x.pend,RF.get(String(+x.rn))); x.mp=(x.hoje||0)+l; used+=l; });
@@ -3184,7 +3192,9 @@ function renderMetaParcial(){
   document.querySelectorAll('#mpLvl button').forEach(b=>b.classList.toggle('on',b.dataset.l===MP.lvl));
   const leaves=[]; for(const op of Object.keys(tree)) for(const gv of Object.keys(tree[op])) for(const r of tree[op][gv]) leaves.push({op,gv,...r});
   const hojeK=new Date().toLocaleDateString('sv-SE');
-  mpAlloc(leaves,+MP.meta||0,+MP.peso,new Map(String(MP.boost||'').split(/[,;]+/).map(t=>t.match(/(\d+)\D*?[=:]\s*(\d+)/)).filter(Boolean).map(m=>[String(+m[1]),+m[2]]))); MP_LAST=leaves;
+  mpAlloc(leaves,+MP.meta||0,+MP.peso,new Map(String(MP.boost||'').split(/[,;]+/).map(t=>t.match(/(\d+)\D*?[=:]\s*(\d+)/)).filter(Boolean).map(m=>[String(+m[1]),+m[2]])),
+    new Map(String(MP.pgv||'').split(/[;]+|,(?=\s*\d+\s*[=:])/).map(t=>t.match(/(\d+)\D*?[=:]\s*([\d.,]+)/)).filter(Boolean).map(m=>[String(+m[1]),+m[2].replace(',','.')]))); MP_LAST=leaves;
+  const pg=document.getElementById('mpPgv'); if(document.activeElement!==pg) pg.value=MP.pgv||'';
   const bi=document.getElementById('mpBoost'); if(document.activeElement!==bi) bi.value=MP.boost||'';
   // meta do dia fixa: o desdobramento é congelado na primeira vez que a aba abre no dia (ou ao refazer) e não muda com as parciais
   if(!MP.fix||MP.fix.dia!==hojeK||MP.refaz){ MP.refaz=false; const rows={}; leaves.forEach(x=>{ rows[String(+x.rn)]={v0:x.val,mp:x.mp}; });
@@ -3229,6 +3239,7 @@ function renderMetaParcial(){
 document.querySelectorAll('#mpLvl button').forEach(b=>b.onclick=()=>{MP.lvl=b.dataset.l;render();});
 document.getElementById('mpMeta').onchange=e=>{ MP.meta=Math.max(0,Math.round(+e.target.value||0)); mpSave(); MP.refaz=true; renderMetaParcial(); };
 document.getElementById('mpRefaz').onclick=()=>{ if(!confirm('Refazer o desdobramento com os números de agora? A meta fixada hoje será substituída.')) return; MP.refaz=true; renderMetaParcial(); };
+document.getElementById('mpPgv').onchange=e=>{ MP.pgv=e.target.value; mpSave(); MP.refaz=true; renderMetaParcial(); };
 document.getElementById('mpBoost').onchange=e=>{ MP.boost=e.target.value; mpSave(); MP.refaz=true; renderMetaParcial(); };
 document.getElementById('mpPeso').onchange=e=>{ MP.peso=e.target.value; mpSave(); MP.refaz=true; renderMetaParcial(); };
 document.getElementById('mpXls').onclick=async()=>{ if(!MP_LAST) return; const DU=TK_LAST.DU;
