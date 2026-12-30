@@ -630,7 +630,7 @@ D-1 e M-1 são automáticos.">ⓘ</span>
         <div id="esNegPar" class="row" style="gap:8px;align-items:center" hidden></div>
         <button class="btn small" id="esXls" style="margin-left:auto">⬇ Excel</button>
       </div>
-      <div id="esPie" class="esPie" hidden><div class="esPieC"><div class="seg esMgSeg" id="esMgSeg" style="margin:0 0 6px"><button data-mg="0" class="on" title="MKUP = preço ÷ custo − 1">MKUP</button><button data-mg="1" title="Margem = (preço − custo) ÷ preço">Margem</button></div><div class="esPieT" id="esPieTt">MKUP real por indústria</div><div class="esPieB"><canvas id="chEsPie"></canvas></div></div>
+      <div id="esPie" class="esPie" hidden><div class="esPieC"><div class="seg esMgSeg" id="esMgSeg" style="margin:0 0 6px"><button data-mg="0" class="on" title="MKUP = preço ÷ custo − 1">MKUP</button><button data-mg="1" title="Margem = (preço − custo) ÷ preço">Margem</button></div><div class="seg esMgSeg" id="esRcSeg" style="margin:0 0 6px 6px"><button data-rc="0" title="Só preço praticado ÷ custo">Real</button><button data-rc="1" class="on" title="Soma o ressarcimento (CCTTV, verbas, Red Bull…) ao faturamento">Com ressarcimento</button></div><div class="esPieT" id="esPieTt">MKUP real por indústria</div><div class="esPieB"><canvas id="chEsPie"></canvas></div></div>
         <div class="esPieL" id="esPieL"></div>
         <div class="esPieTot"><div class="esPieT" id="esBallT">MKUP real total</div><div class="esBall" id="esBall"></div></div></div>
       <div class="esWrap"><table id="esTable"></table></div>
@@ -4053,21 +4053,23 @@ document.addEventListener('click',e=>{ const k=e.target.closest('[data-negf]'); 
 document.addEventListener('click',e=>{ const t=e.target.closest('[data-pie]'); if(!t||!ES_PIE) return; ES_PIE.drill=t.dataset.pie; esPieRender(true); });
 // Pizza: fatia = participação no faturamento do período; rótulo = MKUP real. Clique numa indústria abre os produtos dela. Bola = MKUP real total (ou da indústria aberta)
 // soma R$ e custo das caixas vendidas (op = 'T' consolidado, ou PM/LP/AB)
-function esPieAgg(l,op){ let pr=0,cu=0; const O=op==='T'?ES_OPS:[op]; l.forEach(r=>{ const f=r.f||0; O.forEach(o=>{ const x=r.RL[o]; if(x&&x.cu>0&&f){ pr+=x.pr*x.q*f; cu+=x.cu*x.q*f; } }); }); return {pr,cu,mk:cu>0?pr/cu-1:null}; }
+let ES_RC=true;   // pizza e bola com ressarcimento (MKUP recomp.) ou só preço ÷ custo
+function esPieAgg(l,op){ let pr=0,cu=0,rc=0; const O=op==='T'?ES_OPS:[op]; l.forEach(r=>{ const f=r.f||0; O.forEach(o=>{ const x=r.RL[o]; if(x&&x.cu>0&&f){ pr+=x.pr*x.q*f; cu+=x.cu*x.q*f; rc+=x.rc||0; } }); }); const rr=ES_RC?rc:0; return {pr,cu,rc,mk:cu>0?(pr+rr)/cu-1:null}; }
 function esPieData(){ const P=ES_PIE, op=P.op||'T';
   const rows=[...P.by.entries()].map(([k,l])=>Object.assign({k,prods:l.map(r=>Object.assign({k:r.c+' · '+(r.d||'')},esPieAgg([r],op))).filter(x=>x.pr>0).sort((a,b)=>b.pr-a.pr)},esPieAgg(l,op))).filter(x=>x.pr>0).sort((a,b)=>b.pr-a.pr);
-  const fat=rows.reduce((s,x)=>s+x.pr,0), cu=rows.reduce((s,x)=>s+x.cu,0); return {rows,fat,tot:cu>0?fat/cu-1:null}; }
-let ES_MG=false; document.addEventListener('click',e=>{ const b=e.target.closest('#esMgSeg button'); if(!b) return; ES_MG=b.dataset.mg==='1'; esPieRender(true); });
+  const fat=rows.reduce((s,x)=>s+x.pr,0), cu=rows.reduce((s,x)=>s+x.cu,0), rc=ES_RC?rows.reduce((s,x)=>s+x.rc,0):0; return {rows,fat,tot:cu>0?(fat+rc)/cu-1:null}; }
+let ES_MG=false; document.addEventListener('click',e=>{ const r=e.target.closest('#esRcSeg button'); if(r){ ES_RC=r.dataset.rc==='1'; esPieRender(true); return; } const b=e.target.closest('#esMgSeg button'); if(!b) return; ES_MG=b.dataset.mg==='1'; esPieRender(true); });
 function esPieRender(on){
   const box=document.getElementById('esPie'); if(chEsPie){chEsPie.destroy();chEsPie=null;}
   document.querySelectorAll('#esMgSeg button').forEach(b=>b.classList.toggle('on',(b.dataset.mg==='1')===ES_MG));
-  const MV=v=>v==null?null:(ES_MG?v/(1+v):v), MN=ES_MG?'Margem':'MKUP real';
+  document.querySelectorAll('#esRcSeg button').forEach(b=>b.classList.toggle('on',(b.dataset.rc==='1')===ES_RC));
+  const MV=v=>v==null?null:(ES_MG?v/(1+v):v), MN=(ES_MG?'Margem':'MKUP')+(ES_RC?' c/ ressarc.':' real');
   document.querySelectorAll('[data-pieop]').forEach(b=>b.classList.toggle('on',(ES_PIE&&ES_PIE.op||'T')===b.dataset.pieop));
   if(!on||!ES_PIE){ box.hidden=true; return; }
   Object.assign(ES_PIE,esPieData()); if(ES_PIE.drill&&ES_PIE.drill!=='__OUT'&&!ES_PIE.rows.some(x=>x.k===ES_PIE.drill)) ES_PIE.drill='';
   if(!ES_PIE.rows.length){ box.hidden=true; return; } box.hidden=false;
   const P=ES_PIE, lim=ESV.neg.lim/100, D=P.drill, isOut=D==='__OUT', ind=!isOut&&D?P.rows.find(x=>x.k===D):null;
-  const sumO=l=>{ const pr=l.reduce((s,x)=>s+x.pr,0), cu=l.reduce((s,x)=>s+x.cu,0); return {pr,cu,mk:cu>0?pr/cu-1:null}; };
+  const sumO=l=>{ const pr=l.reduce((s,x)=>s+x.pr,0), cu=l.reduce((s,x)=>s+x.cu,0), rc=l.reduce((s,x)=>s+(x.rc||0),0); return {pr,cu,rc,mk:cu>0?(pr+(ES_RC?rc:0))/cu-1:null}; };
   let src=ind?ind.prods:(isOut?P.rows.slice(7):P.rows), tot=ind?{pr:ind.pr,mk:ind.mk}:(isOut?sumO(src):{pr:P.fat,mk:P.tot});
   const top=src.slice(0,7).map(x=>Object.assign({},x)), rest=src.slice(7);
   if(rest.length){ const o=sumO(rest); top.push(Object.assign({k:`Outr${ind?'os':'as'} (${rest.length})`,o:1},o)); }
