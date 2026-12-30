@@ -2002,7 +2002,10 @@ function renderAtual(){
 }
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-upa]'); if(!b) return; const a=b.dataset.upa.split(':');
   if(a[0]==='ss') document.getElementById('upSS').click();
-  else if(a[0]==='ssreset'){ if(!confirm('Apagar as vendas salvas neste navegador e voltar às vendas que vêm dentro do arquivo do painel?\n\nDepois, importe de novo o Self Service mais recente (ex.: o do mês atual).')) return; TKSTORE.delRaw('sales').then(()=>location.reload()).catch(()=>location.reload()); }
+  else if(a[0]==='ssreset'){   // sem janela de confirmação (alguns visualizadores bloqueiam): o 1º clique pede o 2º
+    if(!b.dataset.ok){ b.dataset.ok='1'; b.textContent='⚠ Clique de novo para confirmar'; b.style.background='#fde2e2'; b.style.color='#b42318'; setTimeout(()=>{ delete b.dataset.ok; b.textContent='↺ Recomeçar das vendas do arquivo'; b.style.background=''; b.style.color=''; },6000); return; }
+    b.disabled=true; b.textContent='Apagando…';
+    TKSTORE.delRaw('sales').catch(()=>{}).then(()=>{ b.textContent='✔ Feito: feche e abra o painel de novo, depois importe o Self Service'; setTimeout(()=>{ try{ location.reload(); }catch(e){} },800); }); }
   else if(a[0]==='metas') document.getElementById('fileMetas').click();
   else if(a[0]==='tk') document.getElementById('tkFile').click();
   else if(a[0]==='coraF') document.getElementById('upCoraF').click();
