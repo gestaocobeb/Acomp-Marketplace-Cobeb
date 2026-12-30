@@ -1977,7 +1977,7 @@ function tkFiltTree(full){ const ft={}; for(const op of Object.keys(full)){ if(T
 let METAS_AT=null;
 const UP_LIST=[
   {g:'Vendas e metas'},
-  {id:'ss',n:'Relatório Self Service',d:'Venda do mês (Ambev + Marketplace). Atualiza Visão Geral, Faturamento, Reunião, Tarefas (validadas), Estoque e Pricing de uma vez. Se exportou por operação, clique em Importar e selecione os 3 arquivos (PM, LP e AB) juntos: o painel junta tudo antes de importar.',at:()=>Math.max(SALES_SAVED||0,TK_SAVED.mes||0,(ES&&ES.upAt&&ES.upAt.venda)||0)||null,bt:[['⬆ Importar','ss']],daily:1},
+  {id:'ss',n:'Relatório Self Service',d:'Venda do mês (Ambev + Marketplace). Atualiza Visão Geral, Faturamento, Reunião, Tarefas (validadas), Estoque e Pricing de uma vez. Se exportou por operação, clique em Importar e selecione os 3 arquivos (PM, LP e AB) juntos: o painel junta tudo antes de importar.',at:()=>Math.max(SALES_SAVED||0,TK_SAVED.mes||0,(ES&&ES.upAt&&ES.upAt.venda)||0)||null,bt:[['⬆ Importar','ss'],['↺ Recomeçar das vendas do arquivo','ssreset']],daily:1},
   {id:'metas',n:'Metas',d:'Metas de faturamento e cadastro/metas de tarefas (pode mandar os arquivos juntos).',at:()=>Math.max(METAS_AT||0,TK_SAVED.cad||0)||null,bt:[['⬆ Importar','metas']]},
   {g:'Tarefas'},
   {id:'tasks',n:'Tarefas Bees Force',d:'Lista das tarefas disponíveis (validada ou não vem do Self Service).',at:()=>TK_SAVED.tasks||null,bt:[['⬆ Importar','tk']]},
@@ -2002,6 +2002,7 @@ function renderAtual(){
 }
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-upa]'); if(!b) return; const a=b.dataset.upa.split(':');
   if(a[0]==='ss') document.getElementById('upSS').click();
+  else if(a[0]==='ssreset'){ if(!confirm('Apagar as vendas salvas neste navegador e voltar às vendas que vêm dentro do arquivo do painel?\n\nDepois, importe de novo o Self Service mais recente (ex.: o do mês atual).')) return; TKSTORE.delRaw('sales').then(()=>location.reload()).catch(()=>location.reload()); }
   else if(a[0]==='metas') document.getElementById('fileMetas').click();
   else if(a[0]==='tk') document.getElementById('tkFile').click();
   else if(a[0]==='coraF') document.getElementById('upCoraF').click();
