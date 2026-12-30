@@ -3737,6 +3737,7 @@ async function esLoad(){
     if(EMB_ESTOQUE){ ['hist','pm','pmo','custoM'].forEach(k=>{ const e=EMB_ESTOQUE[k]; if(!e) return; ES[k]=ES[k]||{}; Object.keys(e).forEach(ym=>{ if(!ES[k][ym]) ES[k][ym]=JSON.parse(JSON.stringify(e[ym])); }); });
       ['p0111','pol'].forEach(k=>{ if(!ES[k]||!Object.keys(ES[k]).length) ES[k]=JSON.parse(JSON.stringify(EMB_ESTOQUE[k]||{})); });
       if((!ES.ress||!ES.ress.length)&&EMB_ESTOQUE.ress) ES.ress=JSON.parse(JSON.stringify(EMB_ESTOQUE.ress));
+      else if(EMB_ESTOQUE.ress){ const kk=x=>[x.op,x.tp,esRessComp(x),x.ind||''].join('|'), H=new Set(ES.ress.map(kk)); EMB_ESTOQUE.ress.forEach(x=>{ if(!H.has(kk(x))) ES.ress.push(JSON.parse(JSON.stringify(x))); }); }   // lançamentos novos que vêm no arquivo entram sem apagar os já salvos
       if(EMB_ESTOQUE.custoM){ ES.custoM=ES.custoM||{}; Object.keys(EMB_ESTOQUE.custoM).forEach(ym=>{ if(!ES.custoM[ym]||ES.custoM[ym].auto) ES.custoM[ym]=JSON.parse(JSON.stringify(EMB_ESTOQUE.custoM[ym])); }); } }
     return; }
   ES=EMB_ESTOQUE?Object.assign(esBlank(),JSON.parse(JSON.stringify(EMB_ESTOQUE))):esBlank();
