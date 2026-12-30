@@ -136,10 +136,11 @@ tr.tog td:first-child{cursor:pointer}
 .mselBtn span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mselBtn.act{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
 .mselCaret{color:var(--text-2);font-size:11px}
-.mselPanel{position:absolute;top:100%;left:0;margin-top:4px;z-index:20;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.15);padding:8px;min-width:240px;max-width:340px;color:var(--text);font-size:14px}
+.mselPanel{position:absolute;top:100%;left:0;margin-top:4px;z-index:20;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.15);padding:8px;min-width:240px;max-width:min(420px,calc(100vw - 24px));color:var(--text);font-size:14px}
 .mselSearch{width:100%;max-width:none;margin-bottom:6px}
-.mselList{max-height:280px;overflow:auto}
-.mselOpt{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.mselList{max-height:280px;overflow-y:auto;overflow-x:hidden}
+.mselOpt{display:flex;align-items:flex-start;gap:8px;padding:5px 6px;border-radius:6px;cursor:pointer;white-space:normal;line-height:1.3}
+.mselOpt input{flex-shrink:0;margin-top:1px}
 .mselOpt:hover{background:var(--bg)}
 .mselOpt.all{border-bottom:1px solid var(--border);border-radius:0;margin-bottom:4px;padding-bottom:7px}
 .mselOpt input{accent-color:var(--accent);width:15px;height:15px}
@@ -410,6 +411,13 @@ nav button[data-tab]:not([data-tab=home]),nav button[disabled]{display:none!impo
         <div class="legend"><span><i style="background:var(--aa)"></i><span id="lgAA"></span></span><span><i style="background:var(--real)"></i><span id="lgReal"></span></span></div>
         <div class="chartbox" style="height:360px"><canvas id="chMonth"></canvas></div>
         <details><summary>Ver em tabela</summary><div id="monthTable"></div></details>
+      </section>
+      <section class="card">
+        <div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2 id="volTitle">Hectolitragem por mês</h2><div class="sub" id="volSub"></div></div>
+          <div class="seg" id="volSeg"><button data-u="hl" class="on">Hectolitros</button><button data-u="cx">Caixas</button></div></div>
+        <div class="legend"><span><i style="background:var(--aa)"></i>Ano anterior <span class="lgPrev"></span></span><span><i style="background:var(--real)"></i>Real <span class="lgCur"></span></span></div>
+        <div class="chartbox" style="height:300px"><canvas id="chVol"></canvas></div>
+        <p class="muted small" id="volNote" style="margin:6px 0 0"></p>
       </section>
     </div>
     <section class="card">
@@ -807,7 +815,7 @@ const COLS = {
   op:['Operação','Operacao'], gv:['Código GV','Codigo GV'], setor:['5. Código Setor','Código Setor'],
   cidade:['Cidade'], seg:['Segmentação Primária','Segmentacao Primaria'],
   forn:['Nome Fornec. Mktplace','Fornecedor'], fam:['Familia','Família'], marca:['Marca'], emb:['Pallet HL'], skucod:['Código Abreviado Produto','Codigo Abreviado Produto','Código Produto','Codigo Produto','Cód. Produto','Cod. Produto','Cód Produto','Código do Produto','Código SKU','Codigo SKU','Cód. SKU','Cod SKU','SKU','Cod. Item','Código Item'], pdv:['4. Código PDV','Código PDV','Codigo PDV'],
-  ano:['Ano'], mes:['Mês','Mes'], gmv:['Faturamento Market Place (GMV)','Faturamento'], vol:['Volume (cx) Real','Volume (cx)','Volume Real (cx)'], ft:['3. Faturamento Total (Corrigido)','Faturamento Total (Corrigido)','Faturamento Total']
+  ano:['Ano'], mes:['Mês','Mes'], gmv:['Faturamento Market Place (GMV)','Faturamento'], vol:['Volume (cx) Real','Volume (cx)','Volume Real (cx)'], hl:['Volume (hl) Real','Volume Real (hl)','Volume (hl)','Hectolitro Real','HL Real'], ft:['3. Faturamento Total (Corrigido)','Faturamento Total (Corrigido)','Faturamento Total']
 };
 
 /* ---------- Armazenamento colunar ---------- */
@@ -818,7 +826,7 @@ const state = {tab:'home', level:'forn', sort:'r', dir:-1, search:'', f:{}, mont
 function newBuilder(){
   const dict={}, index={}, cols={};
   DIMS.forEach(d=>{dict[d]=[];index[d]=new Map();cols[d]=[];});
-  return {dict,index,cols,ano:[],mes:[],gmv:[],vol:[],sku:[],skuIdx:new Map(),skuAlias:new Map()};
+  return {dict,index,cols,ano:[],mes:[],gmv:[],vol:[],hl:[],sku:[],skuIdx:new Map(),skuAlias:new Map()};
 }
 // SKU = Marca + embalagem (coluna Pallet HL): o relatório não traz código de produto
 const embStr=v=>(v===null||v===undefined||v===''||(typeof v==='number'&&!isFinite(v)))?'':String(v).trim();
@@ -837,12 +845,12 @@ function addRow(b,r){
   const mk=b.cols.marca[b.cols.marca.length-1];
   if(cod){ const ic=skuCode(b,'P',cod); b.sku.push(ic); if(!b.skuAlias.has(ic)) b.skuAlias.set(ic,skuCode(b,mk,embStr(r.emb))); }   // código -> marca+embalagem, para juntar com meses sem código
   else b.sku.push(skuCode(b,mk,embStr(r.emb)));
-  b.ano.push(r.ano); b.mes.push(r.mes); b.gmv.push(r.gmv); b.vol.push(r.vol==null||isNaN(r.vol)?NaN:r.vol);
+  b.ano.push(r.ano); b.mes.push(r.mes); b.gmv.push(r.gmv); b.vol.push(r.vol==null||isNaN(r.vol)?NaN:r.vol); if(!b.hl) b.hl=[]; while(b.hl.length<b.vol.length-1) b.hl.push(NaN); b.hl.push(r.hl==null||isNaN(r.hl)?NaN:r.hl);
 }
 function finalize(b){
   const out={dict:b.dict,cols:{},n:b.ano.length};
   DIMS.forEach(d=>out.cols[d]=Int32Array.from(b.cols[d]));
-  out.ano=Int16Array.from(b.ano); out.mes=Int8Array.from(b.mes); out.gmv=Float64Array.from(b.gmv); if(b.vol&&b.vol.length===b.ano.length) out.vol=Float32Array.from(b.vol);
+  out.ano=Int16Array.from(b.ano); out.mes=Int8Array.from(b.mes); out.gmv=Float64Array.from(b.gmv); if(b.vol&&b.vol.length===b.ano.length) out.vol=Float32Array.from(b.vol); if(b.hl&&b.hl.length===b.ano.length&&b.hl.some(v=>v>0)) out.hl=Float32Array.from(b.hl);
   out.sku=Int32Array.from(b.sku); out.nSku=b.skuIdx.size;
   return out;
 }
@@ -876,7 +884,7 @@ function builderDropYM(ym){ // remove do BUILDER as linhas de um mês (para subs
   const b=BUILDER, keep=[]; for(let i=0;i<b.ano.length;i++) if(b.ano[i]*100+b.mes[i]!==ym) keep.push(i);
   if(keep.length===b.ano.length) return;
   DIMS.forEach(d=>{const c=b.cols[d]; b.cols[d]=keep.map(i=>c[i]);});
-  const A=b.ano,M=b.mes,G=b.gmv,S=b.sku,V=b.vol||[]; b.ano=keep.map(i=>A[i]); b.mes=keep.map(i=>M[i]); b.gmv=keep.map(i=>G[i]); b.sku=keep.map(i=>S[i]); b.vol=keep.map(i=>V[i]==null?NaN:V[i]);
+  const A=b.ano,M=b.mes,G=b.gmv,S=b.sku,V=b.vol||[],HL=b.hl||[]; b.ano=keep.map(i=>A[i]); b.mes=keep.map(i=>M[i]); b.gmv=keep.map(i=>G[i]); b.sku=keep.map(i=>S[i]); b.vol=keep.map(i=>V[i]==null?NaN:V[i]); b.hl=keep.map(i=>HL[i]==null?NaN:HL[i]);
 }
 function ftReplace(tmp){ // tmp: Map key -> {codes, ano, mes, v}; substitui meses existentes
   const yms=new Set([...tmp.values()].map(x=>x.ano*100+x.mes));
@@ -950,7 +958,7 @@ async function readFile(file,onlyAmb){
     const ano=+r[ix.ano], mes=+r[ix.mes];
     const gv0=r[ix.gmv], gmv=(gv0===null||gv0===''||gv0===undefined)?NaN:+gv0;
     if(!ano||!mes) continue;
-    const o={ano,mes,gmv}; if(ix.vol>=0){ const v0=r[ix.vol]; o.vol=(v0===null||v0===''||v0===undefined)?NaN:+v0; }
+    const o={ano,mes,gmv}; if(ix.vol>=0){ const v0=r[ix.vol]; o.vol=(v0===null||v0===''||v0===undefined)?NaN:+v0; } if(ix.hl>=0){ const h0=r[ix.hl]; o.hl=(h0===null||h0===''||h0===undefined)?NaN:+h0; }
     DIMS.forEach(d=>{o[d]=ix[d]>=0?r[ix[d]]:null;});
     o.pdv = String(o.op??'')+' | '+String(o.pdv??'');
     o.emb = ix.emb>=0 ? r[ix.emb] : null;
@@ -988,7 +996,7 @@ if(document.getElementById('fileAmb')) document.getElementById('fileAmb').onchan
 };
 document.getElementById('file').onchange=async e=>{
   // Mantém os dados já carregados (inclusive os que vêm no arquivo) e só substitui os meses que o relatório novo trouxer
-  if(FROM_EMB&&DB){ DIMS.forEach(d=>BUILDER.cols[d]=Array.from(DB.cols[d])); BUILDER.ano=Array.from(DB.ano); BUILDER.mes=Array.from(DB.mes); BUILDER.gmv=Array.from(DB.gmv); BUILDER.vol=DB.vol?Array.from(DB.vol):new Array(DB.n).fill(NaN); BUILDER.sku=Array.from(DB.sku); FROM_EMB=false; }
+  if(FROM_EMB&&DB){ DIMS.forEach(d=>BUILDER.cols[d]=Array.from(DB.cols[d])); BUILDER.ano=Array.from(DB.ano); BUILDER.mes=Array.from(DB.mes); BUILDER.gmv=Array.from(DB.gmv); BUILDER.vol=DB.vol?Array.from(DB.vol):new Array(DB.n).fill(NaN); BUILDER.hl=DB.hl?Array.from(DB.hl):new Array(DB.n).fill(NaN); BUILDER.sku=Array.from(DB.sku); FROM_EMB=false; }
   BATCH_YM=new Set(); PV_BATCH=new Set();
   const info=document.getElementById('fileInfo'); info.hidden=false;   // só aparece enquanto lê os arquivos
   for(const f of e.target.files){
@@ -1070,6 +1078,33 @@ let SKUK=null, SKUK_N=-1; function skuKeys(){ const n=BUILDER&&BUILDER.skuIdx?BU
 function skuLab(i){ const k=skuKeys()[i]||''; if(k.startsWith('P|')){ const c=k.slice(2), p=typeof ES!=='undefined'&&ES&&ES.p0111&&ES.p0111[c]; return c+' · '+(p&&p.d?p.d:'produto '+c); } const [m,e]=k.split('|'); return (DB.dict.marca[+m]||m)+(e&&e!=='undefined'?' '+e:''); }
 // o ano anterior não tem código de produto: o SKU marcado também pega a marca + embalagem equivalente, para comparar com o AA
 let SKUX_SRC=null, SKUX=null; function skuX(v){ if(SKUX_SRC!==v){ const AL=(BUILDER&&BUILDER.skuAlias)||new Map(); SKUX=new Set(); const cnt=new Map(); AL.forEach(t=>cnt.set(t,(cnt.get(t)||0)+1)); v.forEach(k=>{ if(AL.has(k)&&cnt.get(AL.get(k))===1) SKUX.add(AL.get(k)); }); SKUX_SRC=v; } /* só quando a marca + embalagem é de um SKU só; se for de vários, o AA não é comparável */ return SKUX; }
+// Hectolitragem (ou caixas) por mês, com os mesmos filtros e meses do faturamento
+let chV=null, VOL_U='hl';
+document.addEventListener('click',e=>{ const b=e.target.closest('#volSeg button'); if(!b) return; VOL_U=b.dataset.u; render(); });
+function renderVolChart(labels,inP,LASTM){
+  if(VOL_U==='hl'&&!(DB.hl&&DB.hl.some(v=>v>0))&&!renderVolChart._asked&&DB.vol){ VOL_U='cx'; } renderVolChart._asked=true;   // sem hectolitros carregados, abre em caixas
+  const C=DB[VOL_U==='hl'?'hl':'vol']; document.querySelectorAll('#volSeg button').forEach(b=>b.classList.toggle('on',b.dataset.u===VOL_U));
+  document.querySelectorAll('.lgPrev').forEach(x=>x.textContent=PREV); document.querySelectorAll('.lgCur').forEach(x=>x.textContent=CUR);
+  const un=VOL_U==='hl'?'hl':'cx', R=new Array(12).fill(0), A=new Array(12).fill(0), hasR=new Array(12).fill(false), hasA=new Array(12).fill(false);
+  if(C) for(let i=0;i<DB.n;i++){ const v=C[i]; if(!(v>0)||!passes(i)) continue; const m=DB.mes[i]-1; if(DB.ano[i]===CUR){ R[m]+=v; hasR[m]=true; } else if(DB.ano[i]===PREV){ A[m]+=v; hasA[m]=true; } }
+  const anyR=hasR.some(Boolean), anyA=hasA.some(Boolean);
+  document.getElementById('volTitle').textContent=VOL_U==='hl'?'Hectolitragem por mês':'Volume em caixas por mês';
+  const note=[]; if(!anyR&&!anyA) note.push(VOL_U==='hl'?'Ainda sem hectolitros: exporte o Self Service com a coluna "Volume (hl) Real" (a coluna "Volume (hl) Real Bonificado" é só o volume bonificado) e importe na Atualização.':'Sem volume em caixas nos relatórios carregados.');
+  else { if(!anyA) note.push(`${PREV} sem ${VOL_U==='hl'?'hectolitros':'caixas'} no relatório: só aparece ${CUR}.`); const miss=MESES.filter((_,m)=>m+1<=LASTM&&!hasR[m]); if(anyR&&miss.length) note.push(`${CUR} sem ${VOL_U==='hl'?'hectolitros':'caixas'} em: ${miss.join(', ')}.`); }
+  document.getElementById('volNote').textContent=note.join(' ');
+  const rD=R.map((v,i)=>i+1>LASTM||!hasR[i]?null:v), aD=A.map((v,i)=>hasA[i]?v:null);
+  const nf=v=>(v||0).toLocaleString('pt-BR',{maximumFractionDigits:v<100?1:0});
+  document.getElementById('volSub').textContent=`Em ${VOL_U==='hl'?'hectolitros':'caixas'} · mesmos filtros e meses do faturamento · % embaixo = ${CUR} sobre ${PREV}`;
+  const cReal=css('--real'), cAA=css('--aa'), cTxt=css('--text-2'), cGrid=css('--grid');
+  const mp=R.map((r,i)=>(i+1<=LASTM&&hasR[i]&&hasA[i]&&A[i])?r/A[i]-1:null);
+  if(chV) chV.destroy();
+  chV=new Chart(document.getElementById('chVol'),{type:'bar',data:{labels,datasets:[
+      {label:'Ano anterior '+PREV,data:aD,backgroundColor:aD.map((_,i)=>inP(i)?cAA:cAA+'66'),borderRadius:4,borderSkipped:'bottom',maxBarThickness:22},
+      {label:'Real '+CUR,data:rD,backgroundColor:rD.map((_,i)=>inP(i)?cReal:cReal+'55'),borderRadius:4,borderSkipped:'bottom',maxBarThickness:22}]},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},layout:{padding:{top:18,bottom:18}},datasets:{bar:{categoryPercentage:.78,barPercentage:.92}},
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${nf(c.parsed.y)} ${un}`}}},
+      scales:{x:{grid:{display:false},ticks:{color:cTxt,font:{weight:'600'}}},y:{beginAtZero:true,grace:'8%',grid:{color:cGrid},border:{display:false},ticks:{color:cTxt,callback:v=>nf(v)+' '+un}}}},
+    plugins:[barLabelsPlugin(v=>nf(v),mp)]}); }
 function passes(i,skip){
   for(const d in state.f){ if(d===skip) continue; const v=state.f[d]; if(!v) continue; if(d==='sku'){ const sk=DB.sku[i]; if(v.has(sk)||skuX(v).has(sk)) continue; return false; } if(!v.has(DB.cols[d][i])) return false; }
   return true;
@@ -1146,6 +1181,7 @@ function msel(label,opts,sel,onApply,cfg){
     P.querySelector('[data-ok]').onclick=apply;
     P.querySelector('[data-c]').onclick=close;
     wrap.appendChild(P); draw();
+    { const r=P.getBoundingClientRect(); if(r.right>window.innerWidth-8){ P.style.left='auto'; P.style.right='0'; } }   // perto da borda direita: abre para a esquerda
     if(search) search.focus();
     setTimeout(()=>document.addEventListener('click',outside),0);
   };
@@ -1289,6 +1325,7 @@ function renderReal(){
       plugins:{legend:{display:false},tooltip:tip},
       scales:{x:{grid:{display:false},ticks:{color:cTxt,font:{weight:'600'}}},y:{beginAtZero:true,grace:'8%',grid:{color:cGrid},border:{display:false},ticks:{color:cTxt,callback:v=>fmtR(v)}}}},
     plugins:[barLabelsPlugin(fv,mp)]});
+  renderVolChart(labels,inP,LASTM);
   // tabela mensal
   let mt='<table><thead><tr><th>Mês</th><th>AA '+PREV+'</th><th>Real '+CUR+'</th><th>Var R$</th><th>Var %</th></tr></thead><tbody>';
   for(let i=0;i<12;i++){ if(i+1>LASTM) continue; const r=monthR[i],a=monthA[i];
