@@ -3923,7 +3923,12 @@ document.getElementById('esFile').onchange=async e=>{
 };
 
 // ---------- telas ----------
-function esListFor(v){ return v==='ET'||v==='CM'? ES.listET : (v==='ACO'? ES.lists.NEG : (ES.lists[v]||[])); }
+// no Pricing (lista NEG) a Red Bull também entra: ela não vem na lista de negociação, então os itens dela são puxados da lista geral
+let ES_NEGRB=null, ES_NEGRB_K=null;
+function esNegRB(){ const neg=ES.lists.NEG||[], k=neg.length+'|'+(ES.listET||[]).length+'|'+ES.at; if(ES_NEGRB_K===k) return ES_NEGRB; const have=new Set(neg.map(r=>String(r[1]))), add=[];
+  [ES.listET||[],ES.lists.PM||[],ES.lists.LP||[],ES.lists.AB||[]].forEach(l=>l.forEach(r=>{ if(Array.isArray(r)&&/RED ?BULL/i.test(String(r[0]))&&!have.has(String(r[1]))){ have.add(String(r[1])); add.push(r); } }));
+  ES_NEGRB_K=k; return ES_NEGRB=neg.concat(add); }
+function esListFor(v){ return v==='ET'||v==='CM'? ES.listET : (v==='ACO'? ES.lists.NEG : (v==='NEG'? esNegRB() : (ES.lists[v]||[]))); }
 function esFilter(list){ const q=normS(ESV.q); return list.filter(([cat,c,d])=>(!ESV.cat||cat===ESV.cat)&&(!q||c.toString().includes(q)||normS(d||(ES.p0111[c]&&ES.p0111[c].d)||'').includes(q))); }
 function esGroup(rows,colN,fn,catFn){ let h='',cat=null; rows.forEach(r=>{ if(r.cat!==cat){cat=r.cat; h+=catFn? catFn(cat,rows.filter(x=>x.cat===cat)) : `<tr class="esCatRow"><td colspan="${colN}">${cat||''}</td></tr>`;} h+=fn(r); }); return h; }
 function esRender(){
