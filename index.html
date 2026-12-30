@@ -2548,7 +2548,7 @@ async function tkLoadSaved(){
     if(k==='tasks'&&EMBEDDED&&EMBEDDED.dataAt&&v.at<EMBEDDED.dataAt) continue;   // export do arquivo é mais novo
     TK[k]=v.data; TK.names[k]=v.name; TK_SAVED[k]=v.at; n++;
   }
-  await desLoad(); try{ const v=await TKSTORE.get('mpfix'); if(v&&v.rows) MP.fix=v; }catch(e){}
+  await desLoad(); try{ const v=await TKSTORE.get('mpfix'); if(v&&v.rows){ MP.fix=v; if(v.cfgv&&v.dia===new Date().toLocaleDateString('sv-SE')){ MP.meta=v.cfgv.meta; MP.peso=v.cfgv.peso; MP.boost=v.cfgv.boost; MP.pgv=v.cfgv.pgv; } } }catch(e){}   // a meta travada traz junto o desafio e os pesos com que foi feita (vale também no painel do servidor)
   if(n) TK.ver++;
 }
 // CSV (ex.: consulta-pedidos): detecta acentuação (UTF-8 ou Windows-1252) e separador (; , ou tab)
@@ -3251,7 +3251,7 @@ function renderMetaParcial(){
   // meta do dia fixa: o desdobramento é congelado na primeira vez que a aba abre no dia (ou ao refazer) e não muda com as parciais
   const cfgK=[+MP.meta,MP.peso,MP.boost||'',MP.pgv||''].join('|');   // se a meta, o peso ou a divisão por GV mudarem, a meta do dia é refeita
   if(!MP.fix||MP.fix.dia!==hojeK||MP.refaz||MP.fix.cfg!==cfgK){ MP.refaz=false; const rows={}; leaves.forEach(x=>{ rows[String(+x.rn)]={v0:x.val,mp:x.mp}; });
-    MP.fix={dia:hojeK,at:Date.now(),meta:+MP.meta,cfg:cfgK,rows}; TKSTORE.set('mpfix',MP.fix).catch(()=>{}); }
+    MP.fix={dia:hojeK,at:Date.now(),meta:+MP.meta,cfg:cfgK,cfgv:{meta:+MP.meta,peso:MP.peso,boost:MP.boost||'',pgv:MP.pgv||''},rows}; TKSTORE.set('mpfix',MP.fix).catch(()=>{}); }
   leaves.forEach(x=>{ const f=MP.fix.rows[String(+x.rn)]; x.v0=f?f.v0:x.val; x.mp=f?f.mp:0; });
   document.getElementById('mpFixInfo').textContent='🔒 Meta fixada '+new Date(MP.fix.at).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
   const pass=(x,skip)=>['op','gv','rn'].every(d=>d===skip||!MP.f[d]||!MP.f[d].size||MP.f[d].has(String(x[d])));
@@ -4211,7 +4211,7 @@ async function stAllKv(){ const db=await TKSTORE.open(); return await new Promis
 document.getElementById('exportAll').onclick=async()=>{
   const bt=document.getElementById('exportAll'), lbl=bt.textContent; bt.disabled=true; bt.textContent='Gerando…';
   try{
-    const kv=await stAllKv(), at=Date.now(), ls={}; ['tkSnaps','tkValMode'].forEach(k=>{ const v=localStorage.getItem(k); if(v!=null) ls[k]=v; });
+    const kv=await stAllKv(), at=Date.now(), ls={}; ['tkSnaps','tkValMode','mpCfg'].forEach(k=>{ const v=localStorage.getItem(k); if(v!=null) ls[k]=v; });
     const b64=await stGzB64(JSON.stringify({at,kv:stEnc(kv),ls}));
     const i=SRC_HTML.indexOf(STORE_MARK); if(i<0) throw new Error('marcador não encontrado');
     const j=i+STORE_MARK.length, rest=SRC_HTML.slice(j), end=rest.startsWith('null')?4:(rest[0]==='"'?rest.indexOf('"',1)+1:0);
@@ -4230,7 +4230,8 @@ async function stImport(){
     for(const k of Object.keys(kv)){ const nv=kv[k], cur=await TKSTORE.getRaw(k); const nAt=nv&&nv.at, cAt=cur&&cur.at;
       if(!cur||(nAt&&(!cAt||cAt<nAt))) await TKSTORE.setRaw(k,nv); }
     if(o.ls){ if(o.ls.tkSnaps){ let S={}; try{ S=JSON.parse(localStorage.getItem('tkSnaps')||'{}')||{}; }catch(e){} const N=JSON.parse(o.ls.tkSnaps); for(const k in N) if(!S[k]||(N[k].at||0)>(S[k].at||0)) S[k]=N[k]; localStorage.setItem('tkSnaps',JSON.stringify(S)); }
-      if(o.ls.tkValMode&&!localStorage.getItem('tkValMode')) localStorage.setItem('tkValMode',o.ls.tkValMode); }
+      if(o.ls.tkValMode&&!localStorage.getItem('tkValMode')) localStorage.setItem('tkValMode',o.ls.tkValMode);
+      if(o.ls.mpCfg) localStorage.setItem('mpCfg',o.ls.mpCfg); }
     localStorage.setItem('storeImp',String(o.at));
   }catch(e){ console.warn('stImport',e); }
 }
