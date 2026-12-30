@@ -374,6 +374,7 @@ nav button[data-tab]:not([data-tab=home]),nav button[disabled]{display:none!impo
   <nav>
     <button class="active" data-tab="home">🏠 Início</button>
     <span id="navCrumb" class="navCrumb"></span>
+    <button data-tab="teste">Teste</button>
     <button data-tab="real">Overview</button>
     <button data-tab="metas">GMV/Produtividade Marketplace</button>
     <button data-tab="tarefas">Tasks Marketplace</button>
@@ -388,6 +389,7 @@ nav button[data-tab]:not([data-tab=home]),nav button[disabled]{display:none!impo
 </header>
 
 <main>
+  <div id="tabTeste" hidden><section class="card"><h2>Teste</h2><p class="muted">Aba em branco.</p></section></div>
   <div id="tabHome" hidden>
     <div class="homeHead"><h2>Gestão Marketplace COBEB</h2><div class="sub" id="homeSub">Escolha por onde começar</div></div>
     <div class="homeGrid" id="homeGrid"></div>
@@ -1204,6 +1206,7 @@ function renderWarnings(){
 
 /* ---------- Início: atalhos para cada parte do painel ---------- */
 const HOME_CARDS=[
+  {t:'teste',i:'🧪',bg:'#eef1f6',n:'Teste',d:'Aba em branco'},
   {t:'real',i:'📊',bg:'#dbe8fb',n:'Overview',d:'Faturamento real vs ano anterior, quem mais puxou a variação e as maiores quedas por cliente'},
   {t:'metas',i:'🎯',bg:'#fde4d3',n:'GMV/Produtividade Marketplace',d:'Meta x real por indústria, peso dos produtos, SKU/PDV e cobertura do mês por indústria'},
   {t:'tarefas',s:'main',i:'✅',bg:'#dcf3e3',n:'Tasks Marketplace',d:'Tasks do mês: meta, real, tracking, tendência, média necessária e oportunidades da rota'},
@@ -1231,7 +1234,9 @@ function render(){
   if(SALES_SAVED&&FILES.length){ fi.textContent+=` · salvo ${new Date(SALES_SAVED).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`; fi.title+='\n\nOs relatórios carregados ficam salvos neste navegador e valem nas próximas versões do painel.'; }
   renderWarnings();
   document.getElementById('tabHome').hidden = state.tab!=='home';
+  document.getElementById('tabTeste').hidden = state.tab!=='teste';
   { const nb=document.querySelector(`nav button[data-tab="${state.tab}"]`), cr=document.getElementById('navCrumb'); cr.textContent=state.tab==='home'||!nb?'':'› '+(state.tab==='tarefas'&&typeof OP!=='undefined'&&OP.sub==='des'?'Incentivo Croques':(state.tab==='tarefas'&&typeof OP!=='undefined'&&OP.sub==='pq'?'Consulta PDV':nb.textContent.trim())); }
+  if(state.tab==='teste'){ ['app','emptyState','tabTarefas','tabEstoque','tabReuniao','tabAtual'].forEach(id=>{ const e=document.getElementById(id); if(e) e.hidden=true; }); return; }
   if(state.tab==='home'){ ['app','emptyState','tabTarefas','tabEstoque','tabReuniao','tabAtual'].forEach(id=>{ const e=document.getElementById(id); if(e) e.hidden=true; }); renderHome(); return; }
   document.getElementById('tabTarefas').hidden = state.tab!=='tarefas';
   document.getElementById('tabEstoque').hidden = !(state.tab==='estoque'||state.tab==='pricing');
