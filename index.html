@@ -802,7 +802,7 @@ const EMB_TAREFAS = /*__TAREFAS__*/null;
 
 const MESES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 const DIMS = ['op','gv','setor','cidade','seg','forn','fam','marca','pdv'];
-const DIM_LABEL = {op:'Operação',gv:'GV',setor:'RN',cidade:'Cidade',seg:'Segmento',forn:'Indústria',fam:'Família',marca:'Produto',pdv:'PDV'};
+const DIM_LABEL = {op:'Operação',gv:'GV',setor:'RN',cidade:'Cidade',seg:'Segmento',forn:'Indústria',fam:'Família',marca:'Produto',pdv:'PDV',sku:'Produto (SKU)'};
 const COLS = {
   op:['Operação','Operacao'], gv:['Código GV','Codigo GV'], setor:['5. Código Setor','Código Setor'],
   cidade:['Cidade'], seg:['Segmentação Primária','Segmentacao Primaria'],
@@ -1065,20 +1065,26 @@ function perLabel(){
   if(cont) return MESES[ms[0]-1]+'–'+MESES[ms[ms.length-1]-1];
   return ms.length<=4 ? ms.map(m=>MESES[m-1]).join(', ') : ms.length+' meses';
 }
+// filtro de produto (SKU): usa o código do produto de cada linha do Self Service
+let SKUK=null, SKUK_N=-1; function skuKeys(){ const n=BUILDER&&BUILDER.skuIdx?BUILDER.skuIdx.size:0; if(SKUK_N!==n){ SKUK=[]; for(const [k,i] of (BUILDER&&BUILDER.skuIdx)||[]) SKUK[i]=k; SKUK_N=n; } return SKUK; }
+function skuLab(i){ const k=skuKeys()[i]||''; if(k.startsWith('P|')){ const c=k.slice(2), p=typeof ES!=='undefined'&&ES&&ES.p0111&&ES.p0111[c]; return c+' · '+(p&&p.d?p.d:'produto '+c); } const [m,e]=k.split('|'); return (DB.dict.marca[+m]||m)+(e&&e!=='undefined'?' '+e:''); }
+// o ano anterior não tem código de produto: o SKU marcado também pega a marca + embalagem equivalente, para comparar com o AA
+let SKUX_SRC=null, SKUX=null; function skuX(v){ if(SKUX_SRC!==v){ const AL=(BUILDER&&BUILDER.skuAlias)||new Map(); SKUX=new Set(); const cnt=new Map(); AL.forEach(t=>cnt.set(t,(cnt.get(t)||0)+1)); v.forEach(k=>{ if(AL.has(k)&&cnt.get(AL.get(k))===1) SKUX.add(AL.get(k)); }); SKUX_SRC=v; } /* só quando a marca + embalagem é de um SKU só; se for de vários, o AA não é comparável */ return SKUX; }
 function passes(i,skip){
-  for(const d in state.f){ if(d===skip) continue; const v=state.f[d]; if(v && !v.has(DB.cols[d][i])) return false; }
+  for(const d in state.f){ if(d===skip) continue; const v=state.f[d]; if(!v) continue; if(d==='sku'){ const sk=DB.sku[i]; if(v.has(sk)||skuX(v).has(sk)) continue; return false; } if(!v.has(DB.cols[d][i])) return false; }
   return true;
 }
 function buildFilters(){
   const box=document.getElementById('filters'); box.innerHTML='';
-  ['op','gv','setor','cidade','seg','forn'].forEach(d=>{
-    // opções em cascata: só o que existe com os demais filtros
+  ['op','gv','setor','cidade','seg','forn','sku'].forEach(d=>{
+    // opções em cascata (Produto: só os SKUs das indústrias marcadas): só o que existe com os demais filtros
     const seen=new Set();
-    for(let i=0;i<DB.n;i++) if(passes(i,d)) seen.add(DB.cols[d][i]);
+    const col=d==='sku'?DB.sku:DB.cols[d]; for(let i=0;i<DB.n;i++) if(passes(i,d)) seen.add(col[i]);
+    if(d==='sku'){ const K=skuKeys(), hasP=[...seen].some(k=>(K[k]||'').startsWith('P|')); if(hasP) [...seen].forEach(k=>{ if(!(K[k]||'').startsWith('P|')) seen.delete(k); }); }
     if(state.f[d]) state.f[d].forEach(k=>seen.add(k));
-    const lab=k=>{const v=DB.dict[d][k]; if(d==='gv'&&gvName(v)) return v+' · '+gvName(v); if(d==='setor'&&rnName(v)) return v+' · '+rnName(v); return v;};
+    const lab=k=>{ if(d==='sku') return skuLab(k); const v=DB.dict[d][k]; if(d==='gv'&&gvName(v)) return v+' · '+gvName(v); if(d==='setor'&&rnName(v)) return v+' · '+rnName(v); return v;};
     const opts=[...seen].map(k=>[k,lab(k)]).sort((a,b)=>a[1].localeCompare(b[1],'pt-BR',{numeric:true}));
-    box.appendChild(msel(DIM_LABEL[d],opts,state.f[d]||null,v=>{state.f[d]=v;render();},{allowAll:true}));
+    box.appendChild(msel(DIM_LABEL[d],opts,state.f[d]||null,v=>{state.f[d]=v; if(d==='forn') state.f.sku=null; render();},{allowAll:true}));
   });
   const mopts=MESES.map((m,i)=>[i+1, m+((PARTIAL&&i+1===LASTM)?' (parcial)':'')]);
   box.appendChild(msel('Meses',mopts,state.months.size===12?null:state.months,v=>{state.months=v||new Set(mopts.map(o=>o[0]));render();},
@@ -1087,7 +1093,7 @@ function buildFilters(){
   const chips=document.getElementById('chips'); chips.innerHTML='';
   const act=Object.entries(state.f).filter(([d,v])=>v&&v.size);
   act.forEach(([d,v])=>{
-    const names=[...v].map(k=>DB.dict[d][k]);
+    const names=[...v].map(k=>d==='sku'?skuLab(k):DB.dict[d][k]);
     const c=document.createElement('span'); c.className='chip';
     c.innerHTML=`${DIM_LABEL[d]}: <b>${esc(names.slice(0,3).join(', '))}${names.length>3?' +'+(names.length-3):''}</b> <button title="Remover">×</button>`;
     c.querySelector('button').onclick=()=>{state.f[d]=null;render();};
