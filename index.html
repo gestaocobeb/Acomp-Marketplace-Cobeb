@@ -1980,7 +1980,7 @@ const UP_LIST=[
   {id:'ss',n:'Relatório Self Service',d:'Venda do mês (Ambev + Marketplace). Atualiza Visão Geral, Faturamento, Reunião, Tarefas (validadas), Estoque e Pricing de uma vez. Se exportou por operação, clique em Importar e selecione os 3 arquivos (PM, LP e AB) juntos: o painel junta tudo antes de importar.',at:()=>Math.max(SALES_SAVED||0,TK_SAVED.mes||0,(ES&&ES.upAt&&ES.upAt.venda)||0)||null,bt:[['⬆ Importar','ss'],['↺ Recomeçar das vendas do arquivo','ssreset']],daily:1},
   {id:'metas',n:'Metas',d:'Metas de faturamento e cadastro/metas de tarefas (pode mandar os arquivos juntos).',at:()=>Math.max(METAS_AT||0,TK_SAVED.cad||0)||null,bt:[['⬆ Importar','metas']]},
   {g:'Tarefas'},
-  {id:'tasks',n:'Tarefas Bees Force',d:'Lista das tarefas disponíveis (validada ou não vem do Self Service).',at:()=>TK_SAVED.tasks||null,bt:[['⬆ Importar','tk']]},
+  {id:'tasks',n:'Tarefas Bees Force',d:'Lista das tarefas disponíveis (validada ou não vem do Self Service).',at:()=>TK_SAVED.tasks||null,bt:[['⬆ Importar','tk'],['↺ Voltar ao arquivo anterior','tkprev']]},
   {id:'coraF',n:'Relatório Cora · fechamento de ontem',d:'Cora completo do dia anterior (pode ser o tirado hoje cedo). Refaz só o quadro de fechamento de ontem; o resultado de hoje não muda.',at:()=>{ const S=tkSnapAll(), k=tkPrevBizISO(); return S[k]&&S[k].fc?S[k].fc:null; },bt:[['⬆ Importar','coraF']]},
   {id:'cora',n:'Relatório Cora',d:'Pedidos (consulta-pedidos): resultado do dia e fechamento do dia anterior.',at:()=>TK_SAVED.ped||null,bt:[['⬆ Importar','tk']],daily:1},
   {g:'Estoque, custo e preço'},
@@ -2002,6 +2002,10 @@ function renderAtual(){
 }
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-upa]'); if(!b) return; const a=b.dataset.upa.split(':');
   if(a[0]==='ss') document.getElementById('upSS').click();
+  else if(a[0]==='tkprev'){ const P=TK.tasksPrev; if(!P||!P.data){ b.textContent='Não há arquivo anterior salvo'; setTimeout(()=>{ b.textContent='↺ Voltar ao arquivo anterior'; },4000); return; }
+    if(!b.dataset.ok){ b.dataset.ok='1'; b.textContent='⚠ Clique de novo: volta para '+(P.name||'o arquivo anterior'); b.style.background='#fde2e2'; b.style.color='#b42318'; setTimeout(()=>{ delete b.dataset.ok; b.textContent='↺ Voltar ao arquivo anterior'; b.style.background=''; b.style.color=''; },6000); return; }
+    const cur={data:TK.tasks,name:TK.names.tasks,at:TK_SAVED.tasks||null}; TK.tasks=P.data; TK.names.tasks=P.name; TK_SAVED.tasks=P.at||Date.now(); TK.tasksPrev=cur;
+    TKSTORE.set('tasks',{data:TK.tasks,name:TK.names.tasks,at:TK_SAVED.tasks}).then(()=>TKSTORE.set('tasksPrev',cur)).finally(()=>render()); return; }
   else if(a[0]==='ssreset'){   // sem janela de confirmação (alguns visualizadores bloqueiam): o 1º clique pede o 2º
     if(!b.dataset.ok){ b.dataset.ok='1'; b.textContent='⚠ Clique de novo para confirmar'; b.style.background='#fde2e2'; b.style.color='#b42318'; setTimeout(()=>{ delete b.dataset.ok; b.textContent='↺ Recomeçar das vendas do arquivo'; b.style.background=''; b.style.color=''; },6000); return; }
     b.disabled=true; b.textContent='Apagando…';
@@ -2536,6 +2540,7 @@ function tkKeepPrev(k){ const at=TK_SAVED[k]; if(!TK[k]||!at||new Date(at).toDat
 async function tkLoadSaved(){
   const hoje=new Date().toDateString(); let n=0;
   for(const k of ['mesPrev','pedPrev']){ const v=await TKSTORE.get(k); if(v&&v.data&&new Date(v.at).toDateString()!==hoje) TK[k]=v; }
+  { const v=await TKSTORE.get('tasksPrev'); if(v&&v.data) TK.tasksPrev=v; }
   for(const k of ['cad','tasks','mes','ped']){
     const v=await TKSTORE.get(k); if(!v||!v.data) continue;
     if(k==='ped'&&new Date(v.at).toDateString()!==hoje){ if(!TK.pedPrev||TK.pedPrev.at<v.at){ TK.pedPrev={data:v.data,at:v.at,name:v.name}; TKSTORE.set('pedPrev',TK.pedPrev); } continue; }
@@ -2569,7 +2574,8 @@ async function tkUpload(file){
   if(wb.SheetNames.some(n=>normS(n)==='rn')){ const c=tkParseCad(wb); if(c){TK.cad=c; TK.names.cad=file.name; save('cad'); msg.push('cadastro');} }
   for(const sn of wb.SheetNames){
     const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null});
-    let t=tkParseTasks(rows); if(t&&t.rows.length){TK.tasks=t; TK.names.tasks=file.name; save('tasks'); msg.push('tarefas'); continue;}
+    let t=tkParseTasks(rows); if(t&&t.rows.length){ if(TK.tasks&&TK.tasks.rows&&TK.tasks.rows.length){ TK.tasksPrev={data:TK.tasks,name:TK.names.tasks,at:TK_SAVED.tasks||null}; TKSTORE.set('tasksPrev',TK.tasksPrev); }   // guarda o arquivo anterior para poder voltar
+      TK.tasks=t; TK.names.tasks=file.name; save('tasks'); msg.push('tarefas'); continue;}
     let p=tkParsePed(rows); if(p&&p.length){TK.ped=p; TK.names.ped=file.name; save('ped'); msg.push('pedidos do dia'); continue;}
     let m=tkParseMes(rows); if(m&&m.length){tkKeepPrev('mes'); TK.mes=m; TK.names.mes=file.name; save('mes'); msg.push('vendas do mês'); continue;}
     m=tkParseMesSS(rows); if(m&&m.length){tkKeepPrev('mes'); TK.mes=m; TK.names.mes=file.name+' (Self Service)'; save('mes'); msg.push('vendas do mês (Self Service)'); continue;}
