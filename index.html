@@ -3197,8 +3197,9 @@ function renderMetaParcial(){
   const pg=document.getElementById('mpPgv'); if(document.activeElement!==pg) pg.value=MP.pgv||'';
   const bi=document.getElementById('mpBoost'); if(document.activeElement!==bi) bi.value=MP.boost||'';
   // meta do dia fixa: o desdobramento é congelado na primeira vez que a aba abre no dia (ou ao refazer) e não muda com as parciais
-  if(!MP.fix||MP.fix.dia!==hojeK||MP.refaz){ MP.refaz=false; const rows={}; leaves.forEach(x=>{ rows[String(+x.rn)]={v0:x.val,mp:x.mp}; });
-    MP.fix={dia:hojeK,at:Date.now(),meta:+MP.meta,rows}; TKSTORE.set('mpfix',MP.fix).catch(()=>{}); }
+  const cfgK=[+MP.meta,MP.peso,MP.boost||'',MP.pgv||''].join('|');   // se a meta, o peso ou a divisão por GV mudarem, a meta do dia é refeita
+  if(!MP.fix||MP.fix.dia!==hojeK||MP.refaz||MP.fix.cfg!==cfgK){ MP.refaz=false; const rows={}; leaves.forEach(x=>{ rows[String(+x.rn)]={v0:x.val,mp:x.mp}; });
+    MP.fix={dia:hojeK,at:Date.now(),meta:+MP.meta,cfg:cfgK,rows}; TKSTORE.set('mpfix',MP.fix).catch(()=>{}); }
   leaves.forEach(x=>{ const f=MP.fix.rows[String(+x.rn)]; x.v0=f?f.v0:x.val; x.mp=f?f.mp:0; });
   document.getElementById('mpFixInfo').textContent='🔒 Meta fixada '+new Date(MP.fix.at).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
   const pass=(x,skip)=>['op','gv','rn'].every(d=>d===skip||!MP.f[d]||!MP.f[d].size||MP.f[d].has(String(x[d])));
