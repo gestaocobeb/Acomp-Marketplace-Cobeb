@@ -2591,6 +2591,10 @@ async function tkUpload(file){
     let m=tkParseMes(rows); if(m&&m.length){tkKeepPrev('mes'); TK.mes=m; TK.names.mes=file.name; save('mes'); msg.push('vendas do mês'); continue;}
     m=tkParseMesSS(rows); if(m&&m.length){tkKeepPrev('mes'); TK.mes=m; TK.names.mes=file.name+' (Self Service)'; save('mes'); msg.push('vendas do mês (Self Service)'); continue;}
   }
+  // Self Service sem as colunas que as tarefas precisam: avisa (entra no faturamento, mas não atualiza o real das tarefas)
+  if(!msg.length){ const r0=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:null}).slice(0,12).flat().map(x=>String(x||''));
+    if(r0.some(x=>/Faturamento Market Place/i.test(x))){ const falta=['4. Código PDV','Código Abreviado Produto','Operação'].filter(c=>!r0.includes(c));
+      if(falta.length) alert(`O Self Service "${file.name}" entrou no faturamento, mas NÃO atualizou o real das tarefas: falta(m) a(s) coluna(s) ${falta.join(', ')}.\n\nPara as tarefas, exporte o Self Service com: Operação, 5. Código Setor, 4. Código PDV, Código Abreviado Produto e Faturamento Market Place (GMV).`); } }
   TK.ver++;
   if(!msg.length) alert('Não reconheci o arquivo '+file.name+'. Esperado: export de tarefas do BEES Force, pedidos do dia (Cora), Self Service com código do produto, 03.05.09 ou cadastro.');
 }
