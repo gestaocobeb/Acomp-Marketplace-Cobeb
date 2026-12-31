@@ -2477,6 +2477,9 @@ async function tkMesFromFile(file,wb){
   wb=wb||(/\.(csv|txt)$/i.test(file.name)?await readCsvWb(file):XLSX.read(await file.arrayBuffer(),{type:'array'}));
   for(const sn of wb.SheetNames){ const m=tkParseMesSS(XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null}));
     if(m&&m.length){ tkKeepPrev('mes'); TK.mes=m; TK.names.mes=file.name+' (Self Service)'; const at=Date.now(); const ok=await TKSTORE.set('mes',{data:m,name:TK.names.mes,at}); if(ok) TK_SAVED.mes=at; else {STORE_FAIL=true; storeWarn();} TK.ver++; return m.length; } }
+  { const r0=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:null}).slice(0,12).flat().map(x=>String(x||''));   // avisa quando o Self Service não serve para o real das tarefas
+    if(r0.some(x=>/Faturamento Market Place/i.test(x))){ const falta=['4. Código PDV','Código Abreviado Produto','Operação'].filter(c=>!r0.includes(c));
+      if(falta.length) setTimeout(()=>alert(`O Self Service "${file.name}" entrou no faturamento, mas NÃO atualizou o real das tarefas: falta(m) a(s) coluna(s) ${falta.join(', ')}.\n\nPara as tarefas, exporte o Self Service com: Operação, 5. Código Setor, 4. Código PDV, Código Abreviado Produto e Faturamento Market Place (GMV).`),300); } }
   return 0;
 }
 function tkParseCad(wb){
