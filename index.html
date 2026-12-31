@@ -4226,7 +4226,10 @@ async function stAllKv(){ const db=await TKSTORE.open(); return await new Promis
 document.getElementById('exportAll').onclick=async()=>{
   const bt=document.getElementById('exportAll'), lbl=bt.textContent; bt.disabled=true; bt.textContent='Gerando…';
   try{
-    const kv=await stAllKv(), at=Date.now(), ls={}; ['tkSnaps','tkValMode','mpCfg'].forEach(k=>{ const v=localStorage.getItem(k); if(v!=null) ls[k]=v; });
+    const kv=await stAllKv(), at=Date.now(), ls={};
+    // o que veio embutido no arquivo do painel (cadastro, tarefas, vendas do mês) e nunca foi salvo neste navegador também vai junto
+    ['cad','tasks','mes'].forEach(k=>{ if(!kv['tk_'+k]&&TK[k]) kv['tk_'+k]={data:TK[k],name:TK.names[k]||k,at:at-1}; });
+    ['tkSnaps','tkValMode','mpCfg'].forEach(k=>{ const v=localStorage.getItem(k); if(v!=null) ls[k]=v; });
     const b64=await stGzB64(JSON.stringify({at,kv:stEnc(kv),ls}));
     const i=SRC_HTML.indexOf(STORE_MARK); if(i<0) throw new Error('marcador não encontrado');
     const j=i+STORE_MARK.length, rest=SRC_HTML.slice(j), end=rest.startsWith('null')?4:(rest[0]==='"'?rest.indexOf('"',1)+1:0);
