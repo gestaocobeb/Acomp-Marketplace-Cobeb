@@ -2257,9 +2257,17 @@ function tkParseTasks(rows){
     const dc=xlDay(r[ix.dc]);
     out.push({unb:String(parseInt(r[ix.unb])),pdv:String(parseInt(r[ix.pdv])),op:String(r[ix.op]??''),gv:String(parseInt(r[ix.gv])),setor:String(parseInt(r[ix.setor])),
       cl:String(r[ix.cl]??'—'),txt:String(r[ix.txt]??'').trim(),val:+r[ix.val]||0,comp:+r[ix.comp]||0,dia:dc&&+r[ix.val]===1?dc.d:null});
-    if(!ym&&ix.ma>=0&&r[ix.ma]) ym=String(r[ix.ma]);
+    if(ix.ma>=0&&r[ix.ma]) out[out.length-1].ma=String(r[ix.ma]);
   }
-  return {rows:out, ym};
+  // um arquivo pode trazer vários meses: fica só o mês atual (ou, se não tiver, o mais recente)
+  const MES3=['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'];
+  const ymOf=v=>{ if(!v) return 0; const t=String(v).trim(); let m=t.match(/^([A-Za-zçÇ]{3})[^0-9]*(\d{2,4})$/); if(m){ const i=MES3.indexOf(normS(m[1]).toUpperCase().slice(0,3)); const y=+m[2]<100?2000+(+m[2]):+m[2]; return i>=0?y*100+i+1:0; }
+    m=t.match(/^(\d{1,2})\D(\d{2,4})$/); if(m){ const y=+m[2]<100?2000+(+m[2]):+m[2]; return y*100+(+m[1]); } return 0; };
+  const meses=new Map(); out.forEach(r=>{ const k=ymOf(r.ma); if(k) meses.set(k,(meses.get(k)||0)+1); });
+  let sel=out, ymSel=0; const now=new Date(), ymNow=now.getFullYear()*100+now.getMonth()+1;
+  if(meses.size){ ymSel=meses.has(ymNow)?ymNow:Math.max(...meses.keys()); sel=out.filter(r=>ymOf(r.ma)===ymSel); ym=sel[0]&&sel[0].ma; }
+  sel.forEach(r=>{ delete r.ma; });
+  return {rows:sel, ym, ymNum:ymSel, meses:[...meses.keys()].sort(), ymNow};
 }
 function tkParsePed(rows){
   const h=hdrFind(rows,['Cód. produto','Cód. cliente']); if(h<0) return null;
@@ -2574,7 +2582,10 @@ async function tkUpload(file){
   if(wb.SheetNames.some(n=>normS(n)==='rn')){ const c=tkParseCad(wb); if(c){TK.cad=c; TK.names.cad=file.name; save('cad'); msg.push('cadastro');} }
   for(const sn of wb.SheetNames){
     const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null});
-    let t=tkParseTasks(rows); if(t&&t.rows.length){ if(TK.tasks&&TK.tasks.rows&&TK.tasks.rows.length){ TK.tasksPrev={data:TK.tasks,name:TK.names.tasks,at:TK_SAVED.tasks||null}; TKSTORE.set('tasksPrev',TK.tasksPrev); }   // guarda o arquivo anterior para poder voltar
+    let t=tkParseTasks(rows);
+    if(t&&t.rows.length&&t.ymNum&&t.ymNum!==t.ymNow){ msg.push(`⚠ tarefas NÃO importadas: o arquivo é de ${t.ym} e o mês atual é outro`); alert(`Este arquivo de tarefas é de ${t.ym}, não do mês atual. Ele não foi importado, para não misturar as tarefas.\n\nExporte do BEES Force só as tarefas do mês atual.`); continue; }
+    if(t&&t.meses&&t.meses.length>1) msg.push(`tarefas: o arquivo tinha ${t.meses.length} meses, ficou só ${t.ym}`);
+    if(t&&t.rows.length){ if(TK.tasks&&TK.tasks.rows&&TK.tasks.rows.length){ TK.tasksPrev={data:TK.tasks,name:TK.names.tasks,at:TK_SAVED.tasks||null}; TKSTORE.set('tasksPrev',TK.tasksPrev); }   // guarda o arquivo anterior para poder voltar
       TK.tasks=t; TK.names.tasks=file.name; save('tasks'); msg.push('tarefas'); continue;}
     let p=tkParsePed(rows); if(p&&p.length){TK.ped=p; TK.names.ped=file.name; save('ped'); msg.push('pedidos do dia'); continue;}
     let m=tkParseMes(rows); if(m&&m.length){tkKeepPrev('mes'); TK.mes=m; TK.names.mes=file.name; save('mes'); msg.push('vendas do mês'); continue;}
